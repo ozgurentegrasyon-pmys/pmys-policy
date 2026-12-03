@@ -6,6 +6,9 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from client.models import ClientLog
+from policy.capabilities import SUPPORTED
+
 from .models import AgentTask
 
 
@@ -26,6 +29,16 @@ def dispatch(task_id):
         task = AgentTask.objects.select_for_update().select_related("client").get(pk=task_id)
         if task.status != "pending":
             return task
+        if task.action == "apply_policies":
+            groups = task.payload.get("policies", {})
+            if any(item.get("policy_type__name") not in SUPPORTED for items in groups.values() for item in items):
+                task.status = "failed"
+                task.error = "Önceki görev desteklenmeyen politika içeriyor. Geçerli atamalar yeniden değerlendirildi."
+                task.completed_at = timezone.now()
+                task.save(update_fields=["status", "error", "completed_at"])
+                ClientLog.objects.create(client=task.client, action="policy_failed", details={"message": task.error})
+                transaction.on_commit(lambda: sync_policies(task.client))
+                return task
         task.attempts += 1
         try:
             response = requests.post(
@@ -60,7 +73,7 @@ def desired_policies(client):
         .order_by("pk")
         .prefetch_related("policies__policy_type")
     ):
-        for policy in user.policies.order_by("pk"):
+        for policy in user.policies.filter(policy_type__name__in=SUPPORTED).select_related("policy_type").order_by("pk"):
             user_policies.append(
                 {
                     "id": policy.pk,
@@ -78,7 +91,7 @@ def desired_policies(client):
             "username": None,
             "source": "client",
         }
-        for policy in client.policies.select_related("policy_type").order_by("pk")
+        for policy in client.policies.filter(policy_type__name__in=SUPPORTED).select_related("policy_type").order_by("pk")
     ]
     return {
         "client_uuid": str(client.pmys_device_id),

@@ -4,7 +4,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt /tmp/requirements.txt
 RUN python -m venv /opt/venv \
-    && /opt/venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt
+    && /opt/venv/bin/pip install --timeout 120 --retries 5 --no-cache-dir -r /tmp/requirements.txt
 
 FROM python:3.12.16-slim-bookworm@sha256:1475c4f5b6bcb7d35e57661d6f5d7429ec4041275633c15f2b49350ac898276d
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PMYS_MODULE_ID=policy

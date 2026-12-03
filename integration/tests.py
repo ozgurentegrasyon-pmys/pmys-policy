@@ -14,6 +14,7 @@ from laps.models import LapsPolicy, LapsSecret, LapsSecretHistory
 from laps.services import rotate_now
 from laps.utils import dec, enc
 from policy.models import Policy, PolicyType
+from policy.capabilities import SUPPORTED
 from user.models import User
 
 
@@ -116,7 +117,7 @@ class PolicyIntegrationTests(TestCase):
         post.return_value = Mock(status_code=200)
         post.return_value.json.return_value = {"id": "central-policy-task", "status": "pending"}
         with self.captureOnCommitCallbacks(execute=True):
-            self.device.policies.add(Policy.objects.first())
+            self.device.policies.add(Policy.objects.filter(policy_type__name__in=SUPPORTED).order_by("pk").first())
         task = AgentTask.objects.get()
         self.assertEqual(post.call_args.kwargs["json"]["device_id"], "device-1")
         self.assertEqual(post.call_args.kwargs["json"]["module"], "policy")

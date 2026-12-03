@@ -1,10 +1,11 @@
 from rest_framework import serializers
+from policy.capabilities import PolicySelectionMixin
 from policy.models import Policy
 from policy.serializers import PolicySerializer
 from .models import Client, ClientLog
 
 
-class ClientSerializer(serializers.ModelSerializer):
+class ClientSerializer(PolicySelectionMixin, serializers.ModelSerializer):
     policies = PolicySerializer(many=True, read_only=True)
     policy_ids = serializers.PrimaryKeyRelatedField(
         many=True, queryset=Policy.objects.all(), source="policies", write_only=True, required=False

@@ -2,6 +2,8 @@
 
 Politikaları, istemci ve kullanıcı atamalarını, LDAP dizinini ve yerel yönetici parolalarının yaşam döngüsünü yönetir.
 
+Katalogdaki her politika türünün ajan desteği ayrı gösterilir. Yalnızca desteklenen politikalar yeni atanabilir. Önceki sürümlerden gelen destek dışı atamalar görüntülenebilir ve kaldırılabilir. Ajanın desteklediği türler [politika listesinde](policy/supported.json) yer alır.
+
 ## Docker ile kullanım
 
 Modül PMYS ağ geçidi üzerinden çalışır. Oturum açma, ajan kaydı ve modüllerin birlikte başlatılması için [PMYS kurulum yönergesini](https://github.com/ozgurentegrasyon-pmys/pmys) izleyin.

@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from policy.capabilities import PolicySelectionMixin
 from .models import User, Group, Organization
 
 
@@ -14,7 +15,7 @@ class GroupSerializer(serializers.ModelSerializer):
         return obj.users.count()
 
 
-class UserSerializer(serializers.ModelSerializer):
+class UserSerializer(PolicySelectionMixin, serializers.ModelSerializer):
     groups = GroupSerializer(many=True, read_only=True)
     group_ids = serializers.PrimaryKeyRelatedField(
         many=True, queryset=Group.objects.all(), source="groups", write_only=True
