@@ -1,0 +1,25 @@
+{
+  "id": "policy",
+  "title": "Politika Yönetimi",
+  "description": "CIS politikaları, kullanıcı ve istemci atamaları, LDAP dizini ve yerel yönetici parolaları",
+  "health_path": "/health",
+  "internal_port": 8000,
+  "worker_commands": ["python manage.py run_policy_worker"],
+  "requirements": {
+    "services": ["postgresql", "ldap"],
+    "optional_services": [],
+    "agent_python": ["psutil>=7,<8", "netifaces-plus>=0.12"],
+    "agent_system": ["python3-dev", "build-essential", "sudo", "systemd", "libpam-runtime", "openssh-server"],
+    "optional_agent_system": ["sssd", "sssd-ldap", "sssd-tools", "libnss-sss", "libpam-sss", "ldap-utils", "apparmor-utils", "dconf-cli", "xfconf", "chrony"],
+    "models": []
+  },
+  "pages": [
+    {"path": "/modules/policy", "title": "Genel durum"},
+    {"path": "/modules/policy/policies", "title": "Politikalar"},
+    {"path": "/modules/policy/clients", "title": "İstemciler"},
+    {"path": "/modules/policy/users", "title": "Kullanıcılar"},
+    {"path": "/modules/policy/ldap", "title": "LDAP"},
+    {"path": "/modules/policy/laps", "title": "Yerel parolalar"},
+    {"path": "/modules/policy/logs", "title": "Günlükler"}
+  ]
+}

@@ -1,0 +1,3575 @@
+[
+  {
+    "model": "policy.policytype",
+    "pk": 155,
+    "fields": {
+      "name": "apply_accounts_without_login_shell_locked",
+      "description": "Geçerli bir oturum açma kabuğu (login shell) olmayan hesapların kilitlenmesini sağlayan politika",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-24 09:29:07.065637+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 163,
+    "fields": {
+      "name": "apply_auto_lock_screen",
+      "description": "Ekran kilidi süresini uygulayan politika",
+      "parameters": {
+        "minute": ""
+      },
+      "is_cis": false,
+      "created_at": "2025-10-08 13:43:22.110566+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 10,
+    "fields": {
+      "name": "apply_chrony_authorized_timeserver",
+      "description": "Chrony servisi tanımlı olmalı",
+      "parameters": {
+        "ntp_server": "",
+        "fallback_servers": [
+          "",
+          ""
+        ]
+      },
+      "is_cis": true,
+      "created_at": "2025-09-16 15:57:14.017181+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 11,
+    "fields": {
+      "name": "apply_chrony_running_as_chrony",
+      "description": "chronyd sürecinin _chrony kullanıcısı ile çalışıp çalışmadığını kontrol etmek",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-16 16:50:08.758817+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 14,
+    "fields": {
+      "name": "apply_cron_daily_authorities",
+      "description": "cron.daily dizin izinlerinin ayarlanma politikası",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-17 11:36:00.336513+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 17,
+    "fields": {
+      "name": "apply_cron_d_permissions",
+      "description": "cron.d dizin izinlerinin ayarlanma politikası",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-17 11:54:08.715842+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 13,
+    "fields": {
+      "name": "apply_cron_hourly_permissions",
+      "description": "cron.hourly dizin izinlerinin ayarlanma politikası",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-17 11:19:54.277194+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 16,
+    "fields": {
+      "name": "apply_cron_monthly_permissions",
+      "description": "cron.monthly dizin izinlerinin ayarlanma politikası",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-17 11:45:01.474496+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 2,
+    "fields": {
+      "name": "apply_cron_service_policy",
+      "description": "Cron (veya crond) servisinin aktif ve enable durumda olmasını sağlar",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-04 11:13:26.901595+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 4,
+    "fields": {
+      "name": "apply_crontab_file_authorities",
+      "description": "/etc/crontab dosyasının sahiplik ve izinleri, yalnızca yetkili kullanıcıların düzenleme yapabilmesini sağlayacak şekilde yapılandırılmalıdır.",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-04 16:07:57.555143+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 18,
+    "fields": {
+      "name": "apply_crontab_restriction",
+      "description": "crontab izinlerinin ayarlanma politikası",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-17 12:03:39.25364+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 15,
+    "fields": {
+      "name": "apply_cron_weekly_permissions",
+      "description": "cron.weekly dizin izinlerinin ayarlanma politikası",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-17 11:39:48.833923+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 131,
+    "fields": {
+      "name": "apply_dictcheck",
+      "description": "Parola sözlüğü kontrolünün etkinleştirilmesi politikası",
+      "parameters": {
+        "value": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-18 17:30:13.342174+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 166,
+    "fields": {
+      "name": "apply_disable_grub_password",
+      "description": "",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-11-06 14:58:41.941+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 133,
+    "fields": {
+      "name": "apply_enforce_for_root",
+      "description": "Parola kalite kontrollerinin root kullanıcısı için zorunlu tutma politikası",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-19 09:25:56.198698+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 132,
+    "fields": {
+      "name": "apply_enforcing",
+      "description": "Parola kalite kontrollerinin zorunlu tutma politikası",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-18 17:38:28.566815+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 156,
+    "fields": {
+      "name": "apply_ensure_nologin_not_in_shells",
+      "description": "Geçersiz Kabuk Listesi Kontrolü Politikası",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-24 10:17:41.724147+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 157,
+    "fields": {
+      "name": "apply_ensure_shell_timeout",
+      "description": "Kullanıcı kabuklarının (shell) belirli bir süre işlem yapılmadığında otomatik olarak oturumun kapatılması politikası",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-24 10:32:00.445271+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 123,
+    "fields": {
+      "name": "apply_failed_attempts_lockout",
+      "description": "Başarısız parola denemelerinin ardından hesapların kilitlenmesini sağlar.",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-18 15:19:51.368142+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 87,
+    "fields": {
+      "name": "apply_gnome_desktop_icon_policy",
+      "description": "Masaüstü Simgeleri (Ev Yok, Çöp Var): GNOME masaüstünde ev dizini simgesi gizlenir, çöp kutusu görünür.",
+      "parameters": {
+        "show_home": "False",
+        "show_trash": "True"
+      },
+      "is_cis": false,
+      "created_at": "2025-08-22 18:15:54.844+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 74,
+    "fields": {
+      "name": "apply_gnome_wallpaper_lockdown",
+      "description": "Masaüstü Arkaplanı 1: GNOME masaüstü için test amaçlı 1. duvar kağıdını uygular.",
+      "parameters": {
+        "Yol": "/opt/resim.jpg"
+      },
+      "is_cis": false,
+      "created_at": "2025-08-22 18:15:54.844+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 145,
+    "fields": {
+      "name": "apply_inactive_password_lock",
+      "description": "Uzun süre kullanılmayan (pasif) kullanıcı hesaplarının kilitlenmesi politikası",
+      "parameters": {
+        "max_inactive_days": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-22 16:38:49.483465+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 146,
+    "fields": {
+      "name": "apply_last_password_change_in_past",
+      "description": "Kullanıcı hesaplarının son parola değiştirme tarihinin geçmiş tarih ayarlama politikası",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-23 10:43:49.275402+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 117,
+    "fields": {
+      "name": "apply_libpam_modules",
+      "description": "Libpam-modules paketinin yüklü olduğunu kontrol eder",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-18 14:08:12.027877+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 118,
+    "fields": {
+      "name": "apply_libpam_pwquality",
+      "description": "Libpam-pwquality paketini sisteme kurar",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-18 14:14:33.048397+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 116,
+    "fields": {
+      "name": "apply_libpam_runtime",
+      "description": "PAM'ın modülünün en son sürümünü kuran politika",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-18 14:00:57.633974+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 129,
+    "fields": {
+      "name": "apply_maxrepeat",
+      "description": "Parolada aynı karakterin art arda tekrar etme sayı politikası",
+      "parameters": {
+        "maxrepeat": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-18 17:15:21.281603+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 130,
+    "fields": {
+      "name": "apply_maxsequence",
+      "description": "Parolada ardışık olarak kullanılan karakter sayısının sınırlandırılma politikası",
+      "parameters": {
+        "value": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-18 17:23:25.551049+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 142,
+    "fields": {
+      "name": "apply_min_password_days",
+      "description": "Parola değiştirme işlemleri arasında geçmesi gereken minimum gün sayısı politikası",
+      "parameters": {
+        "value": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-22 11:15:01.853095+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 127,
+    "fields": {
+      "name": "apply_min_password_length",
+      "description": "Parolaların minimum uzunluğunun ayarlanma politikası",
+      "parameters": {
+        "minlen": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-18 16:34:34.685779+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 148,
+    "fields": {
+      "name": "apply_only_root_gid0",
+      "description": "Root kullanıcısının sistemdeki tek GID 0 hesabına sahip olmasını sağlayan politika",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-23 12:13:33.588172+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 149,
+    "fields": {
+      "name": "apply_only_root_group_gid0",
+      "description": "Root kullanıcısının sistemdeki tek GID 0 grubuna sahip olmasını sağlayan politika",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-23 12:59:58.146346+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 147,
+    "fields": {
+      "name": "apply_only_root_uid0",
+      "description": "Root kullanıcısının sistemdeki tek UID 0 hesabına sahip olmasını sağlayan politika",
+      "parameters": {
+        "start_uid": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-23 11:53:37.578683+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 120,
+    "fields": {
+      "name": "apply_pam_faillock",
+      "description": "pam_faillock modülünü etkinleştirme politikası",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-18 14:45:37.132011+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 121,
+    "fields": {
+      "name": "apply_pam_pwquality",
+      "description": "Pam_pwquality modülünü etkinleştirme politikası",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-18 14:55:03.293171+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 119,
+    "fields": {
+      "name": "apply_pam_unix_enabled",
+      "description": "Pam_unix modülünü etkinleştirme politikası",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-18 14:40:09.337366+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 137,
+    "fields": {
+      "name": "apply_pam_unix_nullok",
+      "description": "Parola alanının boş bırakılmama politikası (nullok)",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-19 14:57:37.352237+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 138,
+    "fields": {
+      "name": "apply_pam_unix_remember",
+      "description": "parola geçmişi takibi için pam_unix modülünün remember parametresini devre dışı bırakan politika (pam_pwhistory)",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-19 15:30:02.368743+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 139,
+    "fields": {
+      "name": "apply_pam_unix_strong_hash",
+      "description": "Pam_unix modülünün güçlü bir parola karma algoritması kullandıran politika",
+      "parameters": {
+        "algo": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-19 15:44:47.726241+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 140,
+    "fields": {
+      "name": "apply_pam_unix_use_authtok",
+      "description": "Kullanıcılardan mevcut parolalarını tekrar girmelerini istememesini sağlayan politika",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-22 10:16:06.037976+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 141,
+    "fields": {
+      "name": "apply_password_expiration",
+      "description": "Kullanıcı parolalarının belirli bir süre sonra değiştirilmesini zorunlu tutan politika",
+      "parameters": {
+        "max_days": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-22 10:47:14.708705+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 144,
+    "fields": {
+      "name": "apply_password_hashing_algorithm",
+      "description": "Parolaların şifrelenmiş (hashed) hallerini güçlü bir karma algoritmasıyla saklayan politika",
+      "parameters": {
+        "algoritma": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-22 12:35:37.62918+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 135,
+    "fields": {
+      "name": "apply_password_history_enforce_for_root",
+      "description": "Root kullanıcısı için parola geçmişi politikası",
+      "parameters": {
+        "min_remember": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-19 11:12:23.127321+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 134,
+    "fields": {
+      "name": "apply_password_history_remember",
+      "description": "Eski parolaların belirli bir süre veya deneme sayısı içinde tekrar kullanmasını engelleyen politika",
+      "parameters": {
+        "min_remember": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-19 10:32:19.823964+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 136,
+    "fields": {
+      "name": "apply_password_history_use_authtok",
+      "description": "pam_pwhistory modülünün use_authtok parametresiyle kullanılma politikası",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-19 14:45:20.121353+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 143,
+    "fields": {
+      "name": "apply_password_warn_days",
+      "description": "Parola süresinin dolmasına yakın uyarı verme politikası",
+      "parameters": {
+        "value": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-22 11:49:24.409126+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 128,
+    "fields": {
+      "name": "apply_pw_complexity",
+      "description": "Parola karmaşıklığının ayarlama politikası",
+      "parameters": {
+        "dcredit": "",
+        "lcredit": "",
+        "ocredit": "",
+        "ucredit": "",
+        "minclass": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-18 16:47:15.638623+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 122,
+    "fields": {
+      "name": "apply_pwhistory",
+      "description": "Daha önce kullanılan parolaların tekrar kullanmasını engelleyen politika",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-18 15:06:05.385826+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 126,
+    "fields": {
+      "name": "apply_pwquality_difok",
+      "description": "Eski ve yeni parolalar arasında değiştirilmesi gereken minimum karakter sayısı belirleme politikası",
+      "parameters": {
+        "difok": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-18 16:26:25.244861+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 161,
+    "fields": {
+      "name": "apply_restrict_ssh_to_ips",
+      "description": "Yalnızca belirli IP adreslerinden SSH erişimine izin verir.",
+      "parameters": {
+        "ip_addresses": ""
+      },
+      "is_cis": false,
+      "created_at": "2025-10-08 13:01:15.691729+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 151,
+    "fields": {
+      "name": "apply_root_account_access",
+      "description": "Root hesabına doğrudan giriş yapmasını engelleyen politika",
+      "parameters": {
+        "action": "set_password",
+        "password": "MySecret123"
+      },
+      "is_cis": true,
+      "created_at": "2025-09-23 16:01:30.962424+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 125,
+    "fields": {
+      "name": "apply_root_account_lock",
+      "description": "Başarısız Oturum Açma Denemeleri İçin Root Hesabı Kilitlenme Politikası",
+      "parameters": {
+        "root_unlock_time": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-18 16:17:18.493322+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 152,
+    "fields": {
+      "name": "apply_root_path_integrity",
+      "description": "Root kullanıcısının PATH ortam değişkeninin bütünlüğünü ve güvenliğini sağlayan politika",
+      "parameters": {
+        "mode": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-23 16:24:06.338715+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 153,
+    "fields": {
+      "name": "apply_root_umask",
+      "description": "Root kullanıcısının umask değerinin güvenlik standartlarına uygun olarak ayarlayan politika",
+      "parameters": {
+        "desired_umask": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-23 16:45:14.058028+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 162,
+    "fields": {
+      "name": "apply_screensaver_timeout",
+      "description": "Ekran koruyucu süresini uygular",
+      "parameters": {
+        "minute": ""
+      },
+      "is_cis": false,
+      "created_at": "2025-10-08 13:41:30.550575+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 26,
+    "fields": {
+      "name": "apply_ssh_client_alive",
+      "description": "ClientAliveInterval ve ClientAliveCountMax değerlerinin ayarlanması",
+      "parameters": {
+        "ClientAliveCountMax": "",
+        "ClientAliveInterval": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-17 16:23:01.809621+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 22,
+    "fields": {
+      "name": "apply_sshd_access",
+      "description": "SSH sunucusuna erişimin doğru şekilde yapılandırılması.",
+      "parameters": {
+        "DenyUsers": "",
+        "AllowUsers": "",
+        "DenyGroups": "",
+        "AllowGroups": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-17 13:20:27.962783+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 24,
+    "fields": {
+      "name": "apply_sshd_banner",
+      "description": "SSH bağlantısı uyarı mesajı",
+      "parameters": {
+        "BannerMessage": "Yalnızca yetkili kullanıcılar. Tüm etkinlikler izlenebilir. Pardus23 - 2025"
+      },
+      "is_cis": true,
+      "created_at": "2025-09-17 14:11:26.524516+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 25,
+    "fields": {
+      "name": "apply_sshd_ciphers",
+      "description": "SSH ciphers Algoritmaları",
+      "parameters": {
+        "ciphers": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-17 15:11:07.192312+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 19,
+    "fields": {
+      "name": "apply_sshd_config_permissions",
+      "description": "sshd_config dosyasının izin politikası",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-17 12:46:38.924219+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 27,
+    "fields": {
+      "name": "apply_sshd_disableforwarding",
+      "description": "SSH DisableForwarding",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-17 16:36:30.328625+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 28,
+    "fields": {
+      "name": "apply_sshd_gssapiauthentication",
+      "description": "SSH sunucusunda GSSAPIAuthentication'ın devre dışı bırakılması",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-17 16:42:28.931906+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 29,
+    "fields": {
+      "name": "apply_sshd_hostbasedauthentication",
+      "description": "SSH sunucusunda HostbasedAuthentication'ın devre dışı bırakılması",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-17 16:49:11.347236+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 30,
+    "fields": {
+      "name": "apply_sshd_ignorerhosts",
+      "description": "SSH sunucusunda IgnoreRhosts ayarının etkinleştirilmesi",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-17 17:16:07.034661+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 31,
+    "fields": {
+      "name": "apply_sshd_kexalgorithms",
+      "description": "KexAlgorithms algoritmalarını disable eder",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-17 17:26:30.909468+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 32,
+    "fields": {
+      "name": "apply_sshd_logingracetime",
+      "description": "SSH sunucusuna bağlantı kurduktan sonra kimlik doğrulama süreyi belirler",
+      "parameters": {
+        "LoginGraceTime": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-17 17:34:22.384031+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 33,
+    "fields": {
+      "name": "apply_sshd_loglevel",
+      "description": "SSH sunucusunun ne kadar detaylı log bilgisi kaydedeceğini belirler",
+      "parameters": {
+        "level": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-18 10:31:52.308567+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 35,
+    "fields": {
+      "name": "apply_sshd_macs",
+      "description": "SSH sunucusunda MAC'lerin (Mesaj Doğrulama Kodları) yapılandırma politikası",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-18 10:50:05.928397+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 36,
+    "fields": {
+      "name": "apply_sshd_maxauthtries",
+      "description": "SSH bağlantısı kimlik doğrulaması için yapabilecek maksimum deneme sayısı",
+      "parameters": {
+        "MaxAuthTries": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-18 11:20:11.928034+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 37,
+    "fields": {
+      "name": "apply_sshd_maxsessions",
+      "description": "SSH ağ bağlantısı için izin verilen maksimum oturum sayıs",
+      "parameters": {
+        "maxsessions": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-18 11:51:52.632258+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 38,
+    "fields": {
+      "name": "apply_sshd_maxstartups",
+      "description": "SSH sunucusuna eşzamanlı maksimum bağlantı sayısını",
+      "parameters": {
+        "MaxStartups": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-18 12:04:53.274725+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 100,
+    "fields": {
+      "name": "apply_sshd_permitemptypasswords",
+      "description": "SSH'in boş parolalara sahip hesaplara girişi engelleme politikası",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-18 12:17:59.340503+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 104,
+    "fields": {
+      "name": "apply_sshd_permitrootlogin",
+      "description": "SSH bağlantısını root kullanıcısına kapatma politikası",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-18 12:29:23.555581+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 114,
+    "fields": {
+      "name": "apply_sshd_permit_user_environment",
+      "description": "SSH oturumu başlatılırken sistem ortam değişkenlerini değiştirmeyi önleyen politika",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-18 12:36:44.46988+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 115,
+    "fields": {
+      "name": "apply_sshd_usepam",
+      "description": "SSH'in PAM modüllerini aktifleştirme (UsePam)",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-18 12:51:34.704985+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 158,
+    "fields": {
+      "name": "apply_ssh_key_authentication",
+      "description": "SSH'de sadece anahtar temelli kimlik doğrulamayı zorunlu hale getirir",
+      "parameters": {
+        "enable": ""
+      },
+      "is_cis": false,
+      "created_at": "2025-10-08 12:52:06.57959+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 160,
+    "fields": {
+      "name": "apply_ssh_port_change",
+      "description": "SSH portunu değiştirir",
+      "parameters": {
+        "Port": ""
+      },
+      "is_cis": false,
+      "created_at": "2025-10-08 12:57:23.909531+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 20,
+    "fields": {
+      "name": "apply_ssh_private_host_key_permissions",
+      "description": "SSH özel anahtar dosyalarının izinlerinin doğru ayarlanmasını zorunlu kılar",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-17 12:55:19.752764+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 21,
+    "fields": {
+      "name": "apply_ssh_public_host_key_permissions",
+      "description": "SSH genel anahtar dosyalarının izinlerinin doğru ayarlanması",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-17 13:07:53.237121+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 154,
+    "fields": {
+      "name": "apply_system_accounts_shell",
+      "description": "Sistem hesaplarının geçerli bir oturum açma kabuğuna (shell) sahip olmamasını sağlayan politika",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-23 16:58:53.30429+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 7,
+    "fields": {
+      "name": "apply_systemd_timesyncd_authorized_timeserver",
+      "description": "Zaman Sunucuları",
+      "parameters": {
+        "ntp_server": "192.168.11.89",
+        "fallback_servers": [
+          "192.168.11.202",
+          "192.168.1.53"
+        ]
+      },
+      "is_cis": true,
+      "created_at": "2025-09-16 13:20:48.207089+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 6,
+    "fields": {
+      "name": "apply_timesyncd_service",
+      "description": "Sistem senkronize",
+      "parameters": {
+        "preferred_daemon": "systemd-timesyncd"
+      },
+      "is_cis": true,
+      "created_at": "2025-09-16 11:49:00.678967+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 8,
+    "fields": {
+      "name": "apply_timesyncd_service_enabled",
+      "description": "Zaman sunucusu aktif durum",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-16 15:17:43.86474+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 12,
+    "fields": {
+      "name": "apply_timesync_service",
+      "description": "chrony çalışır durum politikası",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-17 10:28:56.126566+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 159,
+    "fields": {
+      "name": "apply_umask",
+      "description": "Tüm kullanıcı hesapları için varsayılan umask değerinin güvenlik standartlarına uygun olarak ayarlar",
+      "parameters": {
+        "value": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-24 11:16:44.721377+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 124,
+    "fields": {
+      "name": "apply_unlock_time",
+      "description": "Kilitlenen bir kullanıcı hesabının ne kadar süreyle erişilemez kalacağının belirleyen politika",
+      "parameters": {
+        "unlock_time": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-18 15:27:29.959987+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 180,
+    "fields": {
+      "name": "audit_and_fix_unowned_files",
+      "description": "",
+      "parameters": {
+        "action": "",
+        "new_group": "",
+        "new_owner": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-11 16:54:42.508+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 177,
+    "fields": {
+      "name": "audit_gpg_keys",
+      "description": "",
+      "parameters": {
+        "allowed_fingerprints": [
+          "88561F1612B981756C6C9E94026440E60FE45435"
+        ]
+      },
+      "is_cis": true,
+      "created_at": "2025-09-10 16:50:05.4+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 211,
+    "fields": {
+      "name": "audit_pending_updates",
+      "description": "",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-08 14:50:36.791+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 101,
+    "fields": {
+      "name": "check_apparmor_installed",
+      "description": "",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-08-25 16:15:46.264+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 64,
+    "fields": {
+      "name": "check_automount_block",
+      "description": "Otomatik Bağlama (Automount) Engelle: Harici ortamların otomatik olarak bağlanmasını engeller.",
+      "parameters": {},
+      "is_cis": false,
+      "created_at": "2025-08-22 15:15:54.844+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 172,
+    "fields": {
+      "name": "check_home_is_separate_partition",
+      "description": "",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-10 14:50:23.804+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 218,
+    "fields": {
+      "name": "check_ipv6_status",
+      "description": "",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-09 13:21:42.475+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 201,
+    "fields": {
+      "name": "check_module_disabled",
+      "description": "ÇEKİRDEK MODÜLÜ DEVRE DIŞI BIRAKMA",
+      "parameters": {
+        "module_name": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-08-25 12:54:58.837+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 194,
+    "fields": {
+      "name": "check_network_module_disabled",
+      "description": "",
+      "parameters": {
+        "module_name": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-09 12:01:57.955+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 183,
+    "fields": {
+      "name": "check_nopasswd_sudo_commands",
+      "description": "",
+      "parameters": {
+        "commands": [
+          "",
+          ""
+        ]
+      },
+      "is_cis": false,
+      "created_at": "2025-09-30 16:15:29.337+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 67,
+    "fields": {
+      "name": "check_package_pinning",
+      "description": "Paket Sürüm Sabitleme: Belirli bir paketin sürümünü sabitler ve güncellenmesini engeller.",
+      "parameters": {
+        "package": "",
+        "version": ""
+      },
+      "is_cis": false,
+      "created_at": "2025-08-22 15:15:54.844+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 213,
+    "fields": {
+      "name": "check_required_software",
+      "description": "Yazılım Kurulum/Kaldırma Politikası: Belirli yazılımların kurulu olmasını zorunlu kılar veya yasaklar.",
+      "parameters": {
+        "required": [
+          ""
+        ]
+      },
+      "is_cis": false,
+      "created_at": "2025-08-22 15:15:54.844+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 182,
+    "fields": {
+      "name": "check_restrict_sudo_commands",
+      "description": "",
+      "parameters": {
+        "commands": [
+          "",
+          ""
+        ]
+      },
+      "is_cis": false,
+      "created_at": "2025-09-30 16:14:53.93+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 215,
+    "fields": {
+      "name": "check_secure_apt_repositories",
+      "description": "",
+      "parameters": {
+        "main_repo_content": "deb http://depo.pardus.org.tr/pardus yirmiuc main contrib non-free non-free-firmware;deb-src http://depo.pardus.org.tr/pardus yirmiuc main contrib non-free non-free-firmware;deb http://depo.pardus.org.tr/pardus yirmiuc-deb main contrib non-free non-free-firmware;deb-src http://depo.pardus.org.tr/pardus yirmiuc-deb main contrib non-free non-free-firmware;deb http://depo.pardus.org.tr/guvenlik yirmiuc-deb main contrib non-free non-free-firmware;deb-src http://depo.pardus.org.tr/guvenlik yirmiuc-deb main contrib non-free non-free-firmware",
+        "sources_d_files_json": "{}"
+      },
+      "is_cis": true,
+      "created_at": "2025-09-08 11:26:49.033+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 216,
+    "fields": {
+      "name": "check_shared_directory_permissions",
+      "description": "Paylaşılan Dizin İzinleri: Belirli bir dizinin sahiplik ve izinlerini kontrol eder.",
+      "parameters": {
+        "group": "",
+        "owner": "",
+        "directory": "",
+        "permissions": ""
+      },
+      "is_cis": false,
+      "created_at": "2025-08-22 15:15:54.844+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 185,
+    "fields": {
+      "name": "check_sudo_logfile_config",
+      "description": "",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-30 16:22:47.852+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 221,
+    "fields": {
+      "name": "check_tmp_is_separate_partition",
+      "description": "",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-10 14:49:54.439+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 62,
+    "fields": {
+      "name": "check_usb_access",
+      "description": "USB Aygıt Erişimini Engelle: USB aygıtlarının sisteme erişimini kısıtlar.",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-08-22 15:15:54.844+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 184,
+    "fields": {
+      "name": "check_user_management_privileges",
+      "description": "",
+      "parameters": {},
+      "is_cis": false,
+      "created_at": "2025-09-30 16:15:50.265+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 171,
+    "fields": {
+      "name": "check_var_is_separate_partition",
+      "description": "",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-10 14:50:04.283+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 175,
+    "fields": {
+      "name": "configure_local_login_banner",
+      "description": "",
+      "parameters": {
+        "banner_text": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-10 16:22:17.474+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 174,
+    "fields": {
+      "name": "configure_message_of_the_day",
+      "description": "",
+      "parameters": {
+        "banner_text": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-10 16:22:05.809+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 176,
+    "fields": {
+      "name": "configure_remote_login_banner",
+      "description": "",
+      "parameters": {
+        "banner_text": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-10 16:22:27.518+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 220,
+    "fields": {
+      "name": "configure_sysctl_parameter",
+      "description": "",
+      "parameters": {
+        "key": [],
+        "value": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-10 12:35:02.263+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 217,
+    "fields": {
+      "name": "disable_bluetooth_service",
+      "description": "",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-09 13:21:26.609+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 165,
+    "fields": {
+      "name": "disable_pam_faillock",
+      "description": "pam_faillock disable",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-11-26 11:10:23.118536+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 222,
+    "fields": {
+      "name": "disable_wireless_interfaces",
+      "description": "",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-09 13:21:14.669+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 102,
+    "fields": {
+      "name": "enforce_apparmor_in_bootloader",
+      "description": "",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-08-25 16:15:59.845+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 107,
+    "fields": {
+      "name": "enforce_aslr_enabled",
+      "description": "",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-08-26 11:56:00.733+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 106,
+    "fields": {
+      "name": "enforce_bootloader_password",
+      "description": "",
+      "parameters": {
+        "grub_user": "",
+        "password_hash": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-08-25 16:31:37.521+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 178,
+    "fields": {
+      "name": "enforce_file_permissions",
+      "description": "",
+      "parameters": {
+        "group": "",
+        "owner": "",
+        "file_path": "",
+        "permissions": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-11 15:04:22.768+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 173,
+    "fields": {
+      "name": "enforce_mount_option",
+      "description": "",
+      "parameters": {
+        "mount_point": "",
+        "mount_option": ""
+      },
+      "is_cis": true,
+      "created_at": "2025-09-10 14:51:58.462+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 212,
+    "fields": {
+      "name": "ensure_apparmor_is_installed_and_active",
+      "description": "",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-09 11:30:42.948+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 181,
+    "fields": {
+      "name": "ensure_autofs_is_not_in_use",
+      "description": "",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-30 15:08:50.821+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 164,
+    "fields": {
+      "name": "ensure_ipv6_disabled",
+      "description": "",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-10-30 10:11:47.336+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 193,
+    "fields": {
+      "name": "ensure_no_apparmor_profiles_are_disabled",
+      "description": "",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-09 11:30:49+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 219,
+    "fields": {
+      "name": "ensure_package_is_removed",
+      "description": "",
+      "parameters": {
+        "package_name": []
+      },
+      "is_cis": true,
+      "created_at": "2025-09-09 13:38:36.806+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 105,
+    "fields": {
+      "name": "harden_bootloader_permissions",
+      "description": "",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-08-25 16:27:50.402+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 109,
+    "fields": {
+      "name": "restrict_core_dumps",
+      "description": "",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-08-26 11:57:05.681+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 108,
+    "fields": {
+      "name": "restrict_ptrace_scope",
+      "description": "",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-08-26 11:56:10.662+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 179,
+    "fields": {
+      "name": "secure_world_writable_files_and_dirs",
+      "description": "",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-09-11 16:53:29.557+03"
+    }
+  },
+  {
+    "model": "policy.policytype",
+    "pk": 103,
+    "fields": {
+      "name": "set_apparmor_profiles_to_enforce",
+      "description": "",
+      "parameters": {},
+      "is_cis": true,
+      "created_at": "2025-08-25 16:16:12.796+03"
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 1,
+    "fields": {
+      "name": "SSH'de anahtar temelli kimlik doğrulama politikası",
+      "description": "SSH'de sadece anahtar temelli kimlik doğrulamayı zorunlu hale getirir",
+      "parameters": {
+        "enable": "True"
+      },
+      "created_at": "2025-10-08 12:54:44.354994+03",
+      "policy_type": 158
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 2,
+    "fields": {
+      "name": "SSH port değiştirme politikası",
+      "description": "SSH port değiştirme politikası",
+      "parameters": {
+        "Port": "28"
+      },
+      "created_at": "2025-10-08 12:58:11.820357+03",
+      "policy_type": 160
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 3,
+    "fields": {
+      "name": "Yalnızca belirli IP adreslerinden SSH erişimine izin veren politika",
+      "description": "Yalnızca belirli IP adreslerinden SSH erişimine izin verir",
+      "parameters": {
+        "ip_addresses": "192.168.1.51"
+      },
+      "created_at": "2025-10-08 13:02:10.279191+03",
+      "policy_type": 161
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 4,
+    "fields": {
+      "name": "Ekran koruyucu süresini uygular",
+      "description": "Ekran koruyucu timeout değerini uygular",
+      "parameters": {
+        "minute": "10"
+      },
+      "created_at": "2025-10-08 13:42:36.491898+03",
+      "policy_type": 162
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 5,
+    "fields": {
+      "name": "Ekran kilidi süresini uygulayan politika",
+      "description": "Ekran kilidi süresini uygulayan politika",
+      "parameters": {
+        "minute": "10"
+      },
+      "created_at": "2025-10-08 13:46:09.445703+03",
+      "policy_type": 163
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 6,
+    "fields": {
+      "name": "Masaüstü duvar kağıdını uygulayan politika",
+      "description": "Masaüstü duvar kağıdını uygulayan politika",
+      "parameters": {
+        "Yol": "/opt/resim.png"
+      },
+      "created_at": "2025-10-08 13:50:49.969587+03",
+      "policy_type": 74
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 7,
+    "fields": {
+      "name": "Masaüstü Simgelerini gizleyen politika",
+      "description": "Masaüstü Simgeleri (Ev Yok, Çöp Var): GNOME masaüstünde ev dizini simgesi gizlenir, çöp kutusu görünür.",
+      "parameters": {
+        "show_home": "False",
+        "show_trash": "True"
+      },
+      "created_at": "2025-10-08 14:09:28.74491+03",
+      "policy_type": 87
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 8,
+    "fields": {
+      "name": "Parolasız Sudo Komutları Politikası",
+      "description": "Parolasız Sudo Komutları Politikası",
+      "parameters": {
+        "commands": "/usr/bin/systemctl restart ssh"
+      },
+      "created_at": "2025-10-28 11:01:35.549226+03",
+      "policy_type": 183
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 9,
+    "fields": {
+      "name": "Başarısız Giriş Sonrası Kullanıcıyı Kilitleme (PAM faillock) Geri Alma Politikası",
+      "description": "Başarısız Giriş Sonrası Kullanıcıyı Kilitleme (PAM faillock) Geri Alma Politikası",
+      "parameters": {},
+      "created_at": "2025-11-26 11:20:53.34758+03",
+      "policy_type": 165
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 34,
+    "fields": {
+      "name": "Cron (crond) Servisinin Aktif ve Çalışır Durum Politika",
+      "description": "Cron (crond) Servisinin Aktif ve Çalışır Durumda Olmasını Sağlayan Politika",
+      "parameters": {},
+      "created_at": "2025-09-04 15:05:59.974726+03",
+      "policy_type": 2
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 37,
+    "fields": {
+      "name": "Zaman Senkronizasyon Politikası",
+      "description": "Zaman Senkronizasyonu",
+      "parameters": {
+        "preferred_daemon": "systemd-timesyncd"
+      },
+      "created_at": "2025-09-16 11:52:05.714689+03",
+      "policy_type": 6
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 38,
+    "fields": {
+      "name": "Zaman Sunucusu Ayarlama Politikası",
+      "description": "Zaman sunucusu",
+      "parameters": {
+        "ntp_server": "192.168.11.89",
+        "fallback_servers": "192.168.1.53"
+      },
+      "created_at": "2025-09-16 13:24:07.266421+03",
+      "policy_type": 7
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 39,
+    "fields": {
+      "name": "Zaman sunucusu aktif ve çalışır durum politikası",
+      "description": "Zaman sunucusu aktif ve çalışır durum",
+      "parameters": {},
+      "created_at": "2025-09-16 15:18:37.248133+03",
+      "policy_type": 8
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 40,
+    "fields": {
+      "name": "Chrony’nin Yetkili Zaman Sunucusuyla Yapılandırılma Politikası",
+      "description": "chrony yetkili bir zaman sunucusuyla yapılandırılmış olmalıdır",
+      "parameters": {
+        "ntp_server": "time-a-g.nist.gov",
+        "fallback_servers": "132.163.97.3"
+      },
+      "created_at": "2025-09-16 16:00:13.790174+03",
+      "policy_type": 10
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 41,
+    "fields": {
+      "name": "Chrony Servisinin Özel Kullanıcı ile çalıştırılması",
+      "description": "chronyd sürecinin _chrony kullanıcısı ile çalışıp çalışmadığını kontrol etmek",
+      "parameters": {},
+      "created_at": "2025-09-16 17:06:03.805865+03",
+      "policy_type": 11
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 42,
+    "fields": {
+      "name": "Chrony Servisi Aktif ve Çalışır Durum Politikası",
+      "description": "Chrony servisi çalışır durum politikası",
+      "parameters": {},
+      "created_at": "2025-09-17 10:29:49.405304+03",
+      "policy_type": 12
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 43,
+    "fields": {
+      "name": "/etc/cron.hourly Dizini İzin Politikası",
+      "description": "cron.hourly dizin izinleri politikası",
+      "parameters": {},
+      "created_at": "2025-09-17 11:20:48.654548+03",
+      "policy_type": 13
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 44,
+    "fields": {
+      "name": "/etc/cron.daily Dizini İzin Politikası",
+      "description": "cron.daily dizin izinleri politikası",
+      "parameters": {},
+      "created_at": "2025-09-17 11:37:13.848354+03",
+      "policy_type": 14
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 45,
+    "fields": {
+      "name": "/etc/cron.weekly Dizini İzin Politikası",
+      "description": "cron.weekly dizin izinleri politikası",
+      "parameters": {},
+      "created_at": "2025-09-17 11:40:36.562989+03",
+      "policy_type": 15
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 46,
+    "fields": {
+      "name": "/etc/cron.monthly Dizini İzin Politikası",
+      "description": "cron.monthly dizin izinleri politikası",
+      "parameters": {},
+      "created_at": "2025-09-17 11:45:54.264409+03",
+      "policy_type": 16
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 47,
+    "fields": {
+      "name": "/etc/cron.d Dizini İzin Politikası",
+      "description": "cron.d dizin izinleri politikası",
+      "parameters": {},
+      "created_at": "2025-09-17 11:54:42.908289+03",
+      "policy_type": 17
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 48,
+    "fields": {
+      "name": "/etc/crontab Dosyası İzin Politikası",
+      "description": "crontab izinleri",
+      "parameters": {},
+      "created_at": "2025-09-17 12:04:22.666994+03",
+      "policy_type": 4
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 49,
+    "fields": {
+      "name": "Crontab Erişim Kısıtlama Politikası",
+      "description": "crontab komutunun kullanımını sadece yetkili kullanıcılarla sınırlandırma",
+      "parameters": {},
+      "created_at": "2025-09-17 12:33:57.079248+03",
+      "policy_type": 18
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 50,
+    "fields": {
+      "name": "sshd_config Dosyasının İzin Politikası",
+      "description": "sshd_config dosyasının izinlerinin ayarlanması",
+      "parameters": {},
+      "created_at": "2025-09-17 12:47:16.376462+03",
+      "policy_type": 19
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 51,
+    "fields": {
+      "name": "SSH Özel Anahtar Dosyalarının İzin Politikası",
+      "description": "SSH özel anahtar dosyalarının izinlerinin ayarlanması",
+      "parameters": {},
+      "created_at": "2025-09-17 12:55:56.902924+03",
+      "policy_type": 20
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 52,
+    "fields": {
+      "name": "SSH Genel Anahtar Dosyalarının İzin Politikası",
+      "description": "SSH genel anahtar dosyalarının izinlerinin ayarlanması",
+      "parameters": {},
+      "created_at": "2025-09-17 13:09:19.074939+03",
+      "policy_type": 21
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 53,
+    "fields": {
+      "name": "SSH Sunucusuna Erişim Kısıtlama ve İzin Politikası",
+      "description": "SSH sunucusuna erişim kısıt ve izinler",
+      "parameters": {
+        "DenyUsers": "pardus"
+      },
+      "created_at": "2025-09-17 13:24:30.395707+03",
+      "policy_type": 22
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 55,
+    "fields": {
+      "name": "SSH Uyarı Mesajı",
+      "description": "SSH Uyarı Mesajı",
+      "parameters": {
+        "BannerMessage": "Yalnızca yetkili kullanıcılar. Tüm etkinlikler izlenebilir. Pardus23 - 2025"
+      },
+      "created_at": "2025-09-17 14:12:37.272184+03",
+      "policy_type": 24
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 56,
+    "fields": {
+      "name": "SSH Bağlantılarında Güvenli Ciphers Algoritmaları Politikası",
+      "description": "SSH ciphers algoritmaları",
+      "parameters": {
+        "ciphers": "aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr"
+      },
+      "created_at": "2025-09-17 15:13:58.92027+03",
+      "policy_type": 25
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 57,
+    "fields": {
+      "name": "SSH Oturum Zaman Aşımı (ClientAliveInterval ve ClientAliveCountMax) Politikası ",
+      "description": "ClientAliveInterval ve ClientAliveCountMax değerlerinin ayarlanması",
+      "parameters": {
+        "ClientAliveCountMax": "3",
+        "ClientAliveInterval": "25"
+      },
+      "created_at": "2025-09-17 16:24:44.673024+03",
+      "policy_type": 26
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 58,
+    "fields": {
+      "name": "SSH Bağlantılarında X11/agent Forwarding Devre Dışı Bırakma Politikası",
+      "description": "SSH DisableForwarding",
+      "parameters": {},
+      "created_at": "2025-09-17 16:36:56.156094+03",
+      "policy_type": 27
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 59,
+    "fields": {
+      "name": "SSH Sunucusunda GSSAPIAuthentication'ın Devre Dışı Bırakma Politikası",
+      "description": "SSH sunucusunda GSSAPIAuthentication'ın devre dışı bırakılması",
+      "parameters": {},
+      "created_at": "2025-09-17 16:42:45.670298+03",
+      "policy_type": 28
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 60,
+    "fields": {
+      "name": "SSH Yapılandırmasında host-based Kimlik Doğrulamayı Devre Dışı Bırakan Politika",
+      "description": "SSH sunucusunda HostbasedAuthentication'ın devre dışı bırakılması",
+      "parameters": {},
+      "created_at": "2025-09-17 16:49:40.914373+03",
+      "policy_type": 29
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 61,
+    "fields": {
+      "name": "SSH Sunucusunda IgnoreRhosts ayarının etkinleştirilmesi",
+      "description": "SSH sunucusunda IgnoreRhosts ayarının etkinleştirilmesi",
+      "parameters": {},
+      "created_at": "2025-09-17 17:16:45.755646+03",
+      "policy_type": 30
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 62,
+    "fields": {
+      "name": "SSH'ta Güçlü Algolaritma Politikası (KexAlgorithms)",
+      "description": "KexAlgorithms algoritmalarını disable eder",
+      "parameters": {},
+      "created_at": "2025-09-17 17:27:00.644867+03",
+      "policy_type": 31
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 63,
+    "fields": {
+      "name": "SSH Kimlik Doğrulama Süre Sınırı Politikası",
+      "description": "SSH sunucusuna bağlantı kurduktan sonra kimlik doğrulamasını (kullanıcı adı ve parola/anahtar girişi) tamamlaması için verilen süreyi belirler",
+      "parameters": {
+        "LoginGraceTime": "60"
+      },
+      "created_at": "2025-09-18 09:11:42.950761+03",
+      "policy_type": 32
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 64,
+    "fields": {
+      "name": "SSH Sunucusu Log Bilgisi Kaydetme Politikası. [INFO]",
+      "description": "SSH sunucusunun ne kadar detaylı log bilgisi kaydedeceğini belirler.",
+      "parameters": {
+        "level": "INFO"
+      },
+      "created_at": "2025-09-18 10:33:07.617168+03",
+      "policy_type": 33
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 66,
+    "fields": {
+      "name": "SSH Sunucusunda MAC'lerin (Mesaj Doğrulama Kodları) Yapılandırma Politikası",
+      "description": "SSH sunucusunda MAC'lerin (Mesaj Doğrulama Kodları) yapılandırma politikası",
+      "parameters": {},
+      "created_at": "2025-09-18 11:05:35.165802+03",
+      "policy_type": 35
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 67,
+    "fields": {
+      "name": "SSH Kimlik Doğrulaması için Yapılabilecek Maksimum Deneme Sayısı Politikası",
+      "description": "SSH bağlantısı kimlik doğrulaması için yapabilecek maksimum deneme sayısı",
+      "parameters": {
+        "MaxAuthTries": "2"
+      },
+      "created_at": "2025-09-18 11:21:04.707705+03",
+      "policy_type": 36
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 69,
+    "fields": {
+      "name": "SSH Ağ Bağlantısı için Maksimum Oturum Sayısı Politikası",
+      "description": "SSH ağ bağlantısı için izin verilen maksimum oturum sayısı politikası",
+      "parameters": {
+        "maxsessions": "10"
+      },
+      "created_at": "2025-09-18 11:53:32.004298+03",
+      "policy_type": 37
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 70,
+    "fields": {
+      "name": "SSH Sunucusuna Eşzamanlı Maksimum Bağlantı Sayısı Politikası",
+      "description": "SSH sunucusuna eşzamanlı maksimum bağlantı sayısı politikası",
+      "parameters": {
+        "MaxStartups": "10:30:60"
+      },
+      "created_at": "2025-09-18 12:05:58.942713+03",
+      "policy_type": 38
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 71,
+    "fields": {
+      "name": "SSH Üzerinden Boş Parola ile Girişi Engelleme Politikası",
+      "description": "SSH'in boş parolalara sahip hesaplara girişi engelleme politikası",
+      "parameters": {},
+      "created_at": "2025-09-18 12:19:07.411577+03",
+      "policy_type": 100
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 72,
+    "fields": {
+      "name": "SSH Bağlantısını Root Kullanıcısına Kapatma Politikası",
+      "description": "SSH bağlantısını root kullanıcısına kapatma politikası",
+      "parameters": {},
+      "created_at": "2025-09-18 12:29:59.38714+03",
+      "policy_type": 104
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 73,
+    "fields": {
+      "name": "SSH Kullanıcı Ortam Değişkenlerini Engelleme Politikası",
+      "description": "SSH oturumu başlatılırken sistem ortam değişkenlerini değiştirmeyi önleyen politika",
+      "parameters": {},
+      "created_at": "2025-09-18 12:37:28.455244+03",
+      "policy_type": 114
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 74,
+    "fields": {
+      "name": "SSH PAM Kimlik Doğrulama Zorunluluğu",
+      "description": "SSH'in PAM modüllerini aktifleştirme (UsePam)",
+      "parameters": {},
+      "created_at": "2025-09-18 12:51:54.891981+03",
+      "policy_type": 115
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 75,
+    "fields": {
+      "name": "PAM Sürüm Konrol Politikası",
+      "description": "PAM'ın modülünün en son sürümünü kuran politika",
+      "parameters": {},
+      "created_at": "2025-09-18 14:01:22.580493+03",
+      "policy_type": 116
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 76,
+    "fields": {
+      "name": "Libpam-modules Paketinin Yüklü Olduğunu Kontrol Eder",
+      "description": "Libpam-modules paketinin yüklü olduğunu kontrol eder",
+      "parameters": {},
+      "created_at": "2025-09-18 14:08:48.876612+03",
+      "policy_type": 117
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 77,
+    "fields": {
+      "name": "PAM Parola Kalite Modülü Kurulum Politikası (Libpam-pwquality)",
+      "description": "Libpam-pwquality paketini sisteme kurar",
+      "parameters": {},
+      "created_at": "2025-09-18 14:15:10.643738+03",
+      "policy_type": 118
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 78,
+    "fields": {
+      "name": "Pam_unix Modülünü Etkinleştirme Politikası",
+      "description": "Pam_unix modülünü etkinleştirme politikası",
+      "parameters": {},
+      "created_at": "2025-09-18 14:40:25.391104+03",
+      "policy_type": 119
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 79,
+    "fields": {
+      "name": "Başarısız Giriş Sonrası Kullanıcıyı Kilitleme (PAM faillock) Politikası",
+      "description": "Pam_faillock modülünü etkinleştirme politikası",
+      "parameters": {},
+      "created_at": "2025-09-18 14:46:24.142138+03",
+      "policy_type": 120
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 80,
+    "fields": {
+      "name": "PAM Parola Kalite Denetim Politikası (Pam_pwquality)",
+      "description": "Pam_pwquality modülünü etkinleştirme politikası",
+      "parameters": {},
+      "created_at": "2025-09-18 14:55:28.464023+03",
+      "policy_type": 121
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 81,
+    "fields": {
+      "name": "PAM Parola Geçmişi (pwhistory) Zorlama Politikası (eski parolaların kullanılmaması)",
+      "description": "Daha önce kullanılan parolaların tekrar kullanmasını engelleyen politika",
+      "parameters": {},
+      "created_at": "2025-09-18 15:06:32.567487+03",
+      "policy_type": 122
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 82,
+    "fields": {
+      "name": "PAM Faillock Hatalı Giriş Kilitleme Politikası",
+      "description": "Başarısız parola denemelerinin ardından hesapların kilitlenmesini sağlar.",
+      "parameters": {},
+      "created_at": "2025-09-18 15:20:09.443311+03",
+      "policy_type": 123
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 83,
+    "fields": {
+      "name": "Kilitlenen bir kullanıcı hesabının ne kadar süreyle erişilemez kalacağının belirleyen politika",
+      "description": "Kilitlenen bir kullanıcı hesabının ne kadar süreyle erişilemez kalacağının belirleyen politika",
+      "parameters": {
+        "unlock_time": "1000"
+      },
+      "created_at": "2025-09-18 15:28:06.602319+03",
+      "policy_type": 124
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 84,
+    "fields": {
+      "name": "Başarısız Oturum Açma Denemeleri İçin Root Hesabı Kilitleme Politikası",
+      "description": "Başarısız Oturum Açma Denemeleri İçin Root Hesabı Kilitlenme Politikası",
+      "parameters": {
+        "root_unlock_time": "60"
+      },
+      "created_at": "2025-09-18 16:17:52.658709+03",
+      "policy_type": 125
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 85,
+    "fields": {
+      "name": "Parola Eski-Yeni Karakter Fark Denetimi",
+      "description": "Eski ve yeni parolalar arasında değiştirilmesi gereken minimum karakter sayısı belirleme politikası",
+      "parameters": {
+        "difok": "2"
+      },
+      "created_at": "2025-09-18 16:26:56.371628+03",
+      "policy_type": 126
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 86,
+    "fields": {
+      "name": "Parola Minimum Uzunluk Politikası",
+      "description": "Parolaların minimum uzunluğunun ayarlanma politikası",
+      "parameters": {
+        "minlen": "15"
+      },
+      "created_at": "2025-09-18 16:35:21.383424+03",
+      "policy_type": 127
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 87,
+    "fields": {
+      "name": "Parola Karmaşıklık İlkesi",
+      "description": "Parola karmaşıklığının ayarlama politikası",
+      "parameters": {
+        "dcredit": "-1",
+        "lcredit": "-1",
+        "ocredit": "-1",
+        "ucredit": "-1",
+        "minclass": "3"
+      },
+      "created_at": "2025-09-18 16:48:14.069493+03",
+      "policy_type": 128
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 88,
+    "fields": {
+      "name": "Parola Aynı Karakter Tekrarı Kısıtlama Politikası",
+      "description": "Parolada aynı karakterin art arda tekrar etme politikası",
+      "parameters": {
+        "maxrepeat": "2"
+      },
+      "created_at": "2025-09-18 17:16:13.196124+03",
+      "policy_type": 129
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 89,
+    "fields": {
+      "name": "Parolada ardışık olarak kullanılan karakter sayısının sınırlandırılma politikası",
+      "description": "Parolada ardışık olarak kullanılan karakter sayısının sınırlandırılma politikası",
+      "parameters": {
+        "value": "2"
+      },
+      "created_at": "2025-09-18 17:24:04.899051+03",
+      "policy_type": 130
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 90,
+    "fields": {
+      "name": "PAM Sözlük Tabanlı Parola Denetim Politikası",
+      "description": "Parola sözlüğü kontrolünün etkinleştirilmesi politikası",
+      "parameters": {
+        "value": "1"
+      },
+      "created_at": "2025-09-18 17:30:40.440106+03",
+      "policy_type": 131
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 91,
+    "fields": {
+      "name": "Parola Kalite Kontrollerinin Zorunlu Tutma Politikası",
+      "description": "Parola kalite kontrollerinin zorunlu tutma politikası",
+      "parameters": {},
+      "created_at": "2025-09-18 17:38:56.96962+03",
+      "policy_type": 132
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 92,
+    "fields": {
+      "name": "Parola Kalite Kontrollerinin Root için Zorunlu Tutma Politikası",
+      "description": "Parola kalite kontrollerinin root kullanıcısı için zorunlu tutma politikası",
+      "parameters": {},
+      "created_at": "2025-09-19 09:26:36.529314+03",
+      "policy_type": 133
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 93,
+    "fields": {
+      "name": "Parola Tekrar Kullanımı Engelleme Politikası",
+      "description": "Eski parolaların belirli bir süre veya deneme sayısı içinde tekrar kullanmasını engelleyen politika",
+      "parameters": {
+        "min_remember": "3"
+      },
+      "created_at": "2025-09-19 11:00:16.773388+03",
+      "policy_type": 134
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 94,
+    "fields": {
+      "name": "Root Kullanıcısı için Parola Geçmişi Politikası",
+      "description": "Root kullanıcısı için parola geçmişi politikası",
+      "parameters": {
+        "min_remember": "3"
+      },
+      "created_at": "2025-09-19 11:13:01.361887+03",
+      "policy_type": 135
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 95,
+    "fields": {
+      "name": "Parola Doğrulama Zinciri Tutarlılığı Politikası (use_authtok)",
+      "description": "pam_pwhistory modülünün use_authtok parametresiyle kullanılma politikası",
+      "parameters": {},
+      "created_at": "2025-09-19 14:46:04.344953+03",
+      "policy_type": 136
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 96,
+    "fields": {
+      "name": "Boş Parola Kabulünü Engelleme Politikası (nullok)",
+      "description": "Parola alanının boş bırakılmama politikası (nullok)",
+      "parameters": {},
+      "created_at": "2025-09-19 14:58:33.766701+03",
+      "policy_type": 137
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 97,
+    "fields": {
+      "name": "Zayıf Parola Geçmişi Saklama Parametresinin Kaldırılması Politikası (pam_unix)",
+      "description": "parola geçmişi takibi için pam_unix modülünün remember parametresini devre dışı bırakan politika (pam_pwhistory)",
+      "parameters": {},
+      "created_at": "2025-09-19 15:30:41.770733+03",
+      "policy_type": 138
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 98,
+    "fields": {
+      "name": "Pam_unix Modülünün Güçlü Şifreleme Algoritması Kullandıran Politika",
+      "description": "Pam_unix modülünün güçlü bir parola karma algoritması kullandıran politika",
+      "parameters": {
+        "algo": "yescrypt"
+      },
+      "created_at": "2025-09-19 15:45:39.321234+03",
+      "policy_type": 139
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 99,
+    "fields": {
+      "name": "Kullanıcılardan mevcut parolalarını tekrar girmelerini istememesini sağlayan politika",
+      "description": "Kullanıcılardan mevcut parolalarını tekrar girmelerini istememesini sağlayan politika",
+      "parameters": {},
+      "created_at": "2025-09-22 10:22:16.680424+03",
+      "policy_type": 140
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 100,
+    "fields": {
+      "name": "Parola Süre Sınırı Politikası",
+      "description": "Kullanıcı parola değiştirme süresi politikası",
+      "parameters": {
+        "max_days": "30"
+      },
+      "created_at": "2025-09-22 10:51:54.273316+03",
+      "policy_type": 141
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 101,
+    "fields": {
+      "name": "Parola Değişim Aralığı Politikası",
+      "description": "Parola değiştirme işlemleri arasında geçmesi gereken minimum gün sayısı politikası",
+      "parameters": {
+        "value": "1"
+      },
+      "created_at": "2025-09-22 11:16:18.480489+03",
+      "policy_type": 142
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 102,
+    "fields": {
+      "name": "Parola Değişimi Öncesinde Bildirim Süresi Politikası",
+      "description": "Parola süresinin dolmasına yakın uyarı verme politikası",
+      "parameters": {
+        "value": "7"
+      },
+      "created_at": "2025-09-22 11:50:07.260142+03",
+      "policy_type": 143
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 103,
+    "fields": {
+      "name": "Parola Hashleme Algoritması Politikası",
+      "description": "Parolaların şifrelenmiş (hashed) hallerini güçlü bir karma algoritmasıyla saklayan politika",
+      "parameters": {
+        "algoritma": "SHA512"
+      },
+      "created_at": "2025-09-22 12:36:10.500698+03",
+      "policy_type": 144
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 104,
+    "fields": {
+      "name": "Etkin Olmayan Hesap Kilitleme Politikası",
+      "description": "Uzun süre kullanılmayan (pasif) kullanıcı hesaplarının kilitlenmesi politikası",
+      "parameters": {
+        "max_inactive_days": "50"
+      },
+      "created_at": "2025-09-22 16:39:54.217128+03",
+      "policy_type": 145
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 105,
+    "fields": {
+      "name": "Parola Son Değişim Tarihi Gelecekte Olmamalı Politikası",
+      "description": "Son parola değiştirme tarihini geçmiş tarih ayarlama politikası",
+      "parameters": {},
+      "created_at": "2025-09-23 10:46:28.361911+03",
+      "policy_type": 146
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 106,
+    "fields": {
+      "name": "Yalnız Root UID 0 Politikası",
+      "description": "Root kullanıcısının sistemdeki tek UID 0 hesabına sahip olmasını sağlayan politika",
+      "parameters": {
+        "start_uid": "1001"
+      },
+      "created_at": "2025-09-23 11:54:15.254141+03",
+      "policy_type": 147
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 107,
+    "fields": {
+      "name": "Yalnız Root GID 0 Politikası",
+      "description": "Root kullanıcısının sistemdeki tek GID 0 hesabına sahip olmasını sağlayan politika",
+      "parameters": {},
+      "created_at": "2025-09-23 12:14:23.398324+03",
+      "policy_type": 148
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 108,
+    "fields": {
+      "name": "Yalnız Root GID 0 Grup Politikası",
+      "description": "Root kullanıcısının sistemdeki tek GID 0 grubuna sahip olmasını sağlayan politika",
+      "parameters": {},
+      "created_at": "2025-09-23 13:00:20.041452+03",
+      "policy_type": 149
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 109,
+    "fields": {
+      "name": "Root Hesabı Erişim Güvenliği Politikası",
+      "description": "Root hesabına doğrudan giriş yapmasını engelleyen politika",
+      "parameters": {
+        "action": "set_password",
+        "password": "giys"
+      },
+      "created_at": "2025-09-23 16:02:38.118814+03",
+      "policy_type": 151
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 110,
+    "fields": {
+      "name": "Root PATH Bütünlüğü Güvenlik Politikası",
+      "description": "Root kullanıcısının PATH ortam değişkeninin bütünlüğünü ve güvenliğini sağlayan politika",
+      "parameters": {
+        "mode": "repair"
+      },
+      "created_at": "2025-09-23 16:24:53.312776+03",
+      "policy_type": 152
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 111,
+    "fields": {
+      "name": "Root Umask Güvenlik Politikası",
+      "description": "Root kullanıcısının umask değerinin güvenlik standartlarına uygun olarak ayarlayan politika",
+      "parameters": {
+        "desired_umask": "0027"
+      },
+      "created_at": "2025-09-23 16:46:09.231143+03",
+      "policy_type": 153
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 112,
+    "fields": {
+      "name": "Sistem Hesapları Etkileşimli (shell) Giriş Engelleme Politikası",
+      "description": "Sistem hesaplarının geçerli bir oturum açma kabuğuna (shell) sahip olmamasını sağlayan politika",
+      "parameters": {},
+      "created_at": "2025-09-23 16:59:27.929573+03",
+      "policy_type": 154
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 113,
+    "fields": {
+      "name": "Geçerli Login Shell’i Olmayan Hesapların Kilitlenmesi",
+      "description": "Geçerli bir oturum açma kabuğu (login shell) olmayan hesapların kilitlenmesini sağlayan politika",
+      "parameters": {},
+      "created_at": "2025-09-24 09:29:36.818103+03",
+      "policy_type": 155
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 114,
+    "fields": {
+      "name": "/etc/shells Dosyasında nologin Kaydının Bulunmamasını Sağlayan Politika",
+      "description": "/sbin/nologin'in /etc/shells dosyasında listelenmemesini amaçlar",
+      "parameters": {},
+      "created_at": "2025-09-24 10:21:39.470122+03",
+      "policy_type": 156
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 115,
+    "fields": {
+      "name": "Kabuk Zaman Aşımı Politikası",
+      "description": "Kullanıcı kabuklarının (shell) belirli bir süre işlem yapılmadığında otomatik olarak oturumun kapatılması politikası",
+      "parameters": {},
+      "created_at": "2025-09-24 10:33:02.080204+03",
+      "policy_type": 157
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 116,
+    "fields": {
+      "name": "Varsayılan İzin Maskesi Politikası",
+      "description": "Tüm kullanıcı hesapları için varsayılan umask değerinin güvenlik standartlarına uygun olarak ayarlar",
+      "parameters": {
+        "value": "027"
+      },
+      "created_at": "2025-09-24 11:17:42.53545+03",
+      "policy_type": 159
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 123,
+    "fields": {
+      "name": "Otomatik Mount Engelle",
+      "description": "Automountu Kapatır",
+      "parameters": {},
+      "created_at": "2025-08-25 12:05:50.528+03",
+      "policy_type": 64
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 125,
+    "fields": {
+      "name": "Cramfs Çekirdek Modülünü Devre Dışı Bırak:",
+      "description": "",
+      "parameters": {
+        "module_name": "cramfs"
+      },
+      "created_at": "2025-08-25 12:57:04.937+03",
+      "policy_type": 201
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 126,
+    "fields": {
+      "name": "Freevxfs Çekirdek Modülünü Devre Dışı Bırak",
+      "description": "",
+      "parameters": {
+        "module_name": "freevxfs"
+      },
+      "created_at": "2025-08-25 13:00:46.703+03",
+      "policy_type": 201
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 127,
+    "fields": {
+      "name": "HFS Çekirdek Modülünü Devre Dışı Bırak",
+      "description": "",
+      "parameters": {
+        "module_name": "hfs"
+      },
+      "created_at": "2025-08-25 13:19:07.677+03",
+      "policy_type": 201
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 128,
+    "fields": {
+      "name": "HFS+ Çekirdek Modülünü Devre Dışı Bırak",
+      "description": "",
+      "parameters": {
+        "module_name": "hfsplus"
+      },
+      "created_at": "2025-08-25 13:22:07.131+03",
+      "policy_type": 201
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 129,
+    "fields": {
+      "name": "JFFS2 Çekirdek Modülünü Devre Dışı Bırak",
+      "description": "",
+      "parameters": {
+        "module_name": "jffs2"
+      },
+      "created_at": "2025-08-25 13:26:05.365+03",
+      "policy_type": 201
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 130,
+    "fields": {
+      "name": "OverlayFS Çekirdek Modülünü Devre Dışı Bırak",
+      "description": "",
+      "parameters": {
+        "module_name": "overlay"
+      },
+      "created_at": "2025-08-25 13:27:20.765+03",
+      "policy_type": 201
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 131,
+    "fields": {
+      "name": "SquashFS Çekirdek Modülünü Devre Dışı Bırak",
+      "description": "",
+      "parameters": {
+        "module_name": "squashfs"
+      },
+      "created_at": "2025-08-25 13:27:45.423+03",
+      "policy_type": 201
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 132,
+    "fields": {
+      "name": "CD/DVD Devre Dışı Bırak",
+      "description": "",
+      "parameters": {
+        "module_name": "udf"
+      },
+      "created_at": "2025-08-25 13:28:30.251+03",
+      "policy_type": 201
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 133,
+    "fields": {
+      "name": "AppArmor'u Önyükleyicide Etkinleştir",
+      "description": "",
+      "parameters": {},
+      "created_at": "2025-08-25 16:18:12.351+03",
+      "policy_type": 102
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 134,
+    "fields": {
+      "name": "Tüm AppArmor Profillerini 'enforce' Moduna Al",
+      "description": "",
+      "parameters": {},
+      "created_at": "2025-08-25 16:20:49.047+03",
+      "policy_type": 103
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 135,
+    "fields": {
+      "name": "Bootloader Yapılandırma İzinlerini Sıkılaştır",
+      "description": "",
+      "parameters": {},
+      "created_at": "2025-08-25 16:32:32.397+03",
+      "policy_type": 105
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 136,
+    "fields": {
+      "name": "Bootloader Parolasını Zorunlu Kıl",
+      "description": "",
+      "parameters": {
+        "grub_user": "root",
+        "password_hash": "grub.pbkdf2.sha512.10000.162600D4E17C433BE9CEDB4BD148B45F499CDE9FE508CB3993ADC82DB6BF573BDEA7B4379B6D6684A81D370D7B48A9A5ADDBA7960F1A4B45E56D67627000CDC7.08AE95AB27E08DE0D2EE8BBC4D0E79CBF78F22C0D6B888BC9FF876B9E06CF0B345D218F7D71AD8F09AA52900DF33BB51D44FF4B467A433F34CC3E2EBBFF4AA57"
+      },
+      "created_at": "2025-08-25 16:39:21.587+03",
+      "policy_type": 106
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 137,
+    "fields": {
+      "name": "ASLR (Address Space Layout Randomization) Etkinleştir",
+      "description": "",
+      "parameters": {},
+      "created_at": "2025-08-26 13:23:20.504+03",
+      "policy_type": 107
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 138,
+    "fields": {
+      "name": "ptrace Kapsamını Kısıtla",
+      "description": "",
+      "parameters": {},
+      "created_at": "2025-08-26 13:23:45.143+03",
+      "policy_type": 108
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 139,
+    "fields": {
+      "name": "Çekirdek Dökümlerini (Core Dumps) Kısıtla",
+      "description": "",
+      "parameters": {},
+      "created_at": "2025-08-26 13:24:11.704+03",
+      "policy_type": 109
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 140,
+    "fields": {
+      "name": "Paket Yöneticisi  Yapılandır",
+      "description": "",
+      "parameters": {
+        "main_repo_content": "deb http://depo.pardus.org.tr/pardus yirmiuc main contrib non-free non-free-firmware;deb-src http://depo.pardus.org.tr/pardus yirmiuc main contrib non-free non-free-firmware;deb http://depo.pardus.org.tr/pardus yirmiuc-deb main contrib non-free non-free-firmware;deb-src http://depo.pardus.org.tr/pardus yirmiuc-deb main contrib non-free non-free-firmware;deb http://depo.pardus.org.tr/guvenlik yirmiuc-deb main contrib non-free non-free-firmware;deb-src http://depo.pardus.org.tr/guvenlik yirmiuc-deb main contrib non-free non-free-firmware",
+        "sources_d_files_json": "{}"
+      },
+      "created_at": "2025-09-08 11:35:35.842+03",
+      "policy_type": 215
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 143,
+    "fields": {
+      "name": "Güncellemeleri  Düzenli Olarak Yükle",
+      "description": "",
+      "parameters": {},
+      "created_at": "2025-09-09 10:47:40.997+03",
+      "policy_type": 211
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 145,
+    "fields": {
+      "name": "AppArmor Kurulumunu Doğrula",
+      "description": "",
+      "parameters": {},
+      "created_at": "2025-09-09 11:33:54.039+03",
+      "policy_type": 212
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 146,
+    "fields": {
+      "name": "Tüm AppArmor Profilleri Enforce veya Complain Modunda Olmalı",
+      "description": "",
+      "parameters": {},
+      "created_at": "2025-09-09 11:34:43.052+03",
+      "policy_type": 193
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 147,
+    "fields": {
+      "name": "DCCP Çekirdek Modülünü Devre Dışı Bırak",
+      "description": "",
+      "parameters": {
+        "module_name": "dccp"
+      },
+      "created_at": "2025-09-09 12:28:38.187+03",
+      "policy_type": 194
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 148,
+    "fields": {
+      "name": "SCTP Çekirdek Modülünü Devre Dışı Bırak",
+      "description": "",
+      "parameters": {
+        "module_name": "sctp"
+      },
+      "created_at": "2025-09-09 12:29:02.544+03",
+      "policy_type": 194
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 149,
+    "fields": {
+      "name": "RDS Çekirdek Modülünü Devre Dışı Bırak",
+      "description": "",
+      "parameters": {
+        "module_name": "rds"
+      },
+      "created_at": "2025-09-09 12:29:28.558+03",
+      "policy_type": 194
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 150,
+    "fields": {
+      "name": "TIPC Çekirdek Modülünü Devre Dışı Bırak",
+      "description": "",
+      "parameters": {
+        "module_name": "tipc"
+      },
+      "created_at": "2025-09-09 12:30:02.977+03",
+      "policy_type": 194
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 151,
+    "fields": {
+      "name": "IPv6 Durum Kontrolü ve Etkinleştirme",
+      "description": "",
+      "parameters": {},
+      "created_at": "2025-09-09 13:22:18.995+03",
+      "policy_type": 218
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 152,
+    "fields": {
+      "name": "Kablosuz Arayüzleri Devre Dışı Bırak",
+      "description": "",
+      "parameters": {},
+      "created_at": "2025-09-09 13:30:00.272+03",
+      "policy_type": 222
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 153,
+    "fields": {
+      "name": "Bluetooth Servisini Devre Dışı Bırak",
+      "description": "",
+      "parameters": {},
+      "created_at": "2025-09-09 13:30:34.142+03",
+      "policy_type": 217
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 154,
+    "fields": {
+      "name": "NIS İstemcisini Kaldır",
+      "description": "",
+      "parameters": {
+        "package_names": [
+          "nis"
+        ]
+      },
+      "created_at": "2025-09-09 13:39:45.175+03",
+      "policy_type": 219
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 155,
+    "fields": {
+      "name": "rsh İstemcisini Kaldır",
+      "description": "",
+      "parameters": {
+        "package_names": [
+          "rsh-client"
+        ]
+      },
+      "created_at": "2025-09-09 13:40:25.327+03",
+      "policy_type": 219
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 156,
+    "fields": {
+      "name": "talk İstemcisini Kaldır",
+      "description": "",
+      "parameters": {
+        "package_names": [
+          "talk"
+        ]
+      },
+      "created_at": "2025-09-09 13:40:58.19+03",
+      "policy_type": 219
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 157,
+    "fields": {
+      "name": "telnet İstemcisini Kaldır",
+      "description": "",
+      "parameters": {
+        "package_names": [
+          "telnet",
+          "inetutils-telnet"
+        ]
+      },
+      "created_at": "2025-09-09 13:41:27.09+03",
+      "policy_type": 219
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 158,
+    "fields": {
+      "name": "IP Yönlendirmeyi (Forwarding) Devre Dışı Bırak",
+      "description": "",
+      "parameters": {
+        "keys": [
+          "net.ipv4.ip_forward",
+          "net.ipv6.conf.all.forwarding"
+        ],
+        "value": "0"
+      },
+      "created_at": "2025-09-10 12:48:25.532+03",
+      "policy_type": 220
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 160,
+    "fields": {
+      "name": "ICMP Yönlendirmelerini Kabul Etme",
+      "description": "",
+      "parameters": {
+        "keys": [
+          "net.ipv4.conf.all.accept_redirects",
+          "net.ipv4.conf.default.accept_redirects",
+          "net.ipv6.conf.all.accept_redirects",
+          "net.ipv6.conf.default.accept_redirects"
+        ],
+        "value": "0"
+      },
+      "created_at": "2025-09-10 12:49:26.4+03",
+      "policy_type": 220
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 161,
+    "fields": {
+      "name": "Güvenli ICMP Yönlendirmelerini Kabul Etme",
+      "description": "",
+      "parameters": {
+        "keys": [
+          "net.ipv4.conf.default.secure_redirects",
+          "net.ipv4.conf.all.secure_redirects"
+        ],
+        "value": "0"
+      },
+      "created_at": "2025-09-10 12:50:00.333+03",
+      "policy_type": 220
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 162,
+    "fields": {
+      "name": "Ters Yol Filtrelemeyi Etkinleştir",
+      "description": "",
+      "parameters": {
+        "keys": [
+          "net.ipv4.conf.all.rp_filter",
+          "net.ipv4.conf.default.rp_filter"
+        ],
+        "value": "1"
+      },
+      "created_at": "2025-09-10 12:50:31.862+03",
+      "policy_type": 220
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 163,
+    "fields": {
+      "name": "Kaynak Yönlendirmeli Paketleri Reddet",
+      "description": "",
+      "parameters": {
+        "keys": [
+          "net.ipv4.conf.all.accept_source_route",
+          "net.ipv4.conf.default.accept_source_route",
+          "net.ipv6.conf.all.accept_source_route",
+          "net.ipv6.conf.default.accept_source_route"
+        ],
+        "value": "0"
+      },
+      "created_at": "2025-09-10 12:51:04.136+03",
+      "policy_type": 220
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 164,
+    "fields": {
+      "name": "Yayın ICMP İsteklerini Yok Say",
+      "description": "",
+      "parameters": {
+        "keys": [
+          "net.ipv4.icmp_echo_ignore_broadcasts"
+        ],
+        "value": "1"
+      },
+      "created_at": "2025-09-10 12:51:30.542+03",
+      "policy_type": 220
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 165,
+    "fields": {
+      "name": "Sahte ICMP Yanıtlarını Yok Say",
+      "description": "",
+      "parameters": {
+        "keys": [
+          "net.ipv4.icmp_ignore_bogus_error_responses"
+        ],
+        "value": "1"
+      },
+      "created_at": "2025-09-10 12:51:59.255+03",
+      "policy_type": 220
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 166,
+    "fields": {
+      "name": "Şüpheli Paketleri Günlüğe Kaydet",
+      "description": "",
+      "parameters": {
+        "keys": [
+          "net.ipv4.conf.all.log_martians",
+          "net.ipv4.conf.default.log_martians"
+        ],
+        "value": "1"
+      },
+      "created_at": "2025-09-10 12:52:23.901+03",
+      "policy_type": 220
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 167,
+    "fields": {
+      "name": "TCP SYN Çerezlerini Etkinleştir",
+      "description": "",
+      "parameters": {
+        "keys": [
+          "net.ipv4.tcp_syncookies"
+        ],
+        "value": "1"
+      },
+      "created_at": "2025-09-10 12:52:55.86+03",
+      "policy_type": 220
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 168,
+    "fields": {
+      "name": "IPv6 Yönlendirici Tanıtımlarını Kabul Etme",
+      "description": "",
+      "parameters": {
+        "keys": [
+          "net.ipv6.conf.all.accept_ra",
+          "net.ipv6.conf.default.accept_ra"
+        ],
+        "value": "0"
+      },
+      "created_at": "2025-09-10 12:53:30.929+03",
+      "policy_type": 220
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 169,
+    "fields": {
+      "name": "USB Depolama (usb-storage) Modülünü Devre Dışı Bırak",
+      "description": "",
+      "parameters": {
+        "module_name": "usb_storage"
+      },
+      "created_at": "2025-09-10 13:48:32.516+03",
+      "policy_type": 201
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 170,
+    "fields": {
+      "name": "/tmp için Ayrı Partition Kullan",
+      "description": "",
+      "parameters": {},
+      "created_at": "2025-09-10 14:53:47.618+03",
+      "policy_type": 221
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 171,
+    "fields": {
+      "name": "/var için Ayrı Partition Kullan",
+      "description": "",
+      "parameters": {},
+      "created_at": "2025-09-10 14:54:59.81+03",
+      "policy_type": 171
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 172,
+    "fields": {
+      "name": "/home için Ayrı Partition Kullan",
+      "description": "",
+      "parameters": {},
+      "created_at": "2025-09-10 14:55:27.173+03",
+      "policy_type": 172
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 173,
+    "fields": {
+      "name": "/tmp için 'nodev' Seçeneğini Zorunlu Kıl",
+      "description": "",
+      "parameters": {
+        "mount_point": "/tmp",
+        "mount_option": "nodev"
+      },
+      "created_at": "2025-09-10 14:57:01.027+03",
+      "policy_type": 173
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 174,
+    "fields": {
+      "name": "/tmp için 'nosuid' Seçeneğini Zorunlu Kıl",
+      "description": "",
+      "parameters": {
+        "mount_point": "/tmp",
+        "mount_option": "nosuid"
+      },
+      "created_at": "2025-09-10 14:57:47.613+03",
+      "policy_type": 173
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 175,
+    "fields": {
+      "name": "/tmp için 'noexec' Seçeneğini Zorunlu Kıl",
+      "description": "",
+      "parameters": {
+        "mount_point": "/tmp",
+        "mount_option": "noexec"
+      },
+      "created_at": "2025-09-10 14:58:29.23+03",
+      "policy_type": 173
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 176,
+    "fields": {
+      "name": "/home için 'nodev' Seçeneğini Zorunlu Kıl",
+      "description": "",
+      "parameters": {
+        "mount_point": "/home",
+        "mount_option": "nodev"
+      },
+      "created_at": "2025-09-10 14:59:22.284+03",
+      "policy_type": 173
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 177,
+    "fields": {
+      "name": "/home için 'nosuid' Seçeneğini Zorunlu Kıl",
+      "description": "",
+      "parameters": {
+        "mount_point": "/home",
+        "mount_option": "nosuid"
+      },
+      "created_at": "2025-09-10 15:12:04.111+03",
+      "policy_type": 173
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 178,
+    "fields": {
+      "name": "/var için 'nodev' Seçeneğini Zorunlu Kıl",
+      "description": "",
+      "parameters": {
+        "mount_point": "/var",
+        "mount_option": "nodev"
+      },
+      "created_at": "2025-09-10 15:12:28.898+03",
+      "policy_type": 173
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 179,
+    "fields": {
+      "name": "/var için 'nosuid' Seçeneğini Zorunlu Kıl",
+      "description": "",
+      "parameters": {
+        "mount_point": "/var",
+        "mount_option": "nosuid"
+      },
+      "created_at": "2025-09-10 15:12:51.822+03",
+      "policy_type": 173
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 180,
+    "fields": {
+      "name": "Günün Mesajını (Message of the Day) Yapılandır",
+      "description": "",
+      "parameters": {
+        "banner_text": "Bu sistemdeki tum aktiviteler guvenlik politikalari uyarinca   izlenmektedir. Yetkisiz kullanim kesinlikle yasaktir."
+      },
+      "created_at": "2025-09-10 16:25:56.9+03",
+      "policy_type": 174
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 181,
+    "fields": {
+      "name": "Uzak Giriş Uyarı Başlığını Yapılandır",
+      "description": "",
+      "parameters": {
+        "banner_text": "Bu bilgisayar sistemi Özgür Entegrasyona aittir ve sadece yetkili kullanicilarin erisimine aciktir. Bu sisteme erisiminiz, kurum politikalarini kabul ettiginiz anlamina gelir.  Tum baglantilar ve aktiviteler izlenmekte ve kaydedilmektedir.  Yetkisiz erisim veya kullanim girisimleri, ilgili yasalara gore cezai ve/veya hukuki takibata neden olacaktir."
+      },
+      "created_at": "2025-09-10 16:26:55.307+03",
+      "policy_type": 176
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 182,
+    "fields": {
+      "name": "Yerel Giriş Uyarı Başlığını Yapılandır",
+      "description": "",
+      "parameters": {
+        "banner_text": "Bu bilgisayar sistemi Özgür Entegrasyon'a aittir ve sadece yetkili kullanicilarin erisimine aciktir. Bu sisteme erisiminiz, kurum politikalarini kabul ettiginiz anlamina gelir.  Tum baglantilar ve aktiviteler izlenmekte ve kaydedilmektedir.  Yetkisiz erisim veya kullanim girisimleri, ilgili yasalara gore cezai ve/veya hukuki takibata neden olacaktir."
+      },
+      "created_at": "2025-09-10 16:27:47.555+03",
+      "policy_type": 175
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 183,
+    "fields": {
+      "name": "GPG Anahtarlarını Güvenli Yapılandır",
+      "description": "",
+      "parameters": {
+        "allowed_fingerprints": [
+          "88561F1612B981756C6C9E94026440E60FE45435"
+        ]
+      },
+      "created_at": "2025-09-10 16:51:03.356+03",
+      "policy_type": 177
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 184,
+    "fields": {
+      "name": "/etc/passwd Dosya İzin ve Sahipliğini Doğrula",
+      "description": "",
+      "parameters": {
+        "group": "root",
+        "owner": "root",
+        "file_path": "/etc/passwd",
+        "permissions": "644"
+      },
+      "created_at": "2025-09-11 15:05:36.474+03",
+      "policy_type": 178
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 185,
+    "fields": {
+      "name": "/etc/shadow Dosya İzin ve Sahipliğini Doğrula",
+      "description": "",
+      "parameters": {
+        "group": "shadow",
+        "owner": "root",
+        "file_path": "/etc/shadow",
+        "permissions": "640"
+      },
+      "created_at": "2025-09-11 15:06:27.561+03",
+      "policy_type": 178
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 186,
+    "fields": {
+      "name": "/etc/group Dosya İzin ve Sahipliğini Doğrula",
+      "description": "",
+      "parameters": {
+        "group": "root",
+        "owner": "root",
+        "file_path": "/etc/group",
+        "permissions": "644"
+      },
+      "created_at": "2025-09-11 15:07:28.598+03",
+      "policy_type": 178
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 187,
+    "fields": {
+      "name": "/etc/gshadow Dosya İzin ve Sahipliğini Doğrula",
+      "description": "",
+      "parameters": {
+        "group": "shadow",
+        "owner": "root",
+        "file_path": "/etc/gshadow",
+        "permissions": "640"
+      },
+      "created_at": "2025-09-11 15:08:49.449+03",
+      "policy_type": 178
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 189,
+    "fields": {
+      "name": "Sahibi ve grubu olmayan dosya veya dizinlerin olmadığından emin olun.",
+      "description": "",
+      "parameters": {
+        "action": "chown",
+        "new_group": "root",
+        "new_owner": "root"
+      },
+      "created_at": "2025-09-11 16:57:24.14+03",
+      "policy_type": 180
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 191,
+    "fields": {
+      "name": "Paket Sürüm Sabitleme",
+      "description": "",
+      "parameters": {
+        "package": "htop",
+        "version": "3.0.5-7"
+      },
+      "created_at": "2025-09-30 15:16:02.138+03",
+      "policy_type": 67
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 193,
+    "fields": {
+      "name": "Uygulama kurulum politikası",
+      "description": "htop yazılımının kurulması  ",
+      "parameters": {
+        "required": "htop"
+      },
+      "created_at": "2025-09-30 15:59:36.919+03",
+      "policy_type": 213
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 194,
+    "fields": {
+      "name": "Paylaşılan Dizinlerin İzinleri",
+      "description": "",
+      "parameters": {
+        "group": "idrisagent",
+        "owner": "idrisagent",
+        "directory": "/home/idrisagent/pardusagent1/",
+        "permissions": "644"
+      },
+      "created_at": "2025-09-30 16:03:24.329+03",
+      "policy_type": 216
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 195,
+    "fields": {
+      "name": "Sudo Hakları Atama ve Kısıtlama",
+      "description": "",
+      "parameters": {
+        "commands": "/usr/bin/apt update"
+      },
+      "created_at": "2025-09-30 16:17:15.51+03",
+      "policy_type": 182
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 197,
+    "fields": {
+      "name": "Kullanıcı Ekleme/Silme Yetkileri",
+      "description": "",
+      "parameters": {},
+      "created_at": "2025-09-30 16:19:23.288+03",
+      "policy_type": 184
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 198,
+    "fields": {
+      "name": "Sudo Kullanımının Detaylı Loglanması",
+      "description": "",
+      "parameters": {},
+      "created_at": "2025-09-30 16:23:13.043+03",
+      "policy_type": 185
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 200,
+    "fields": {
+      "name": "Ipv6 Devre Dışı Bırak",
+      "description": "",
+      "parameters": {},
+      "created_at": "2025-10-30 11:26:46.519+03",
+      "policy_type": 164
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 201,
+    "fields": {
+      "name": "Herkes Tarafından Yazılabilir (World Writable) Dosya ve Dizinlerin Güvence Altına Alınması",
+      "description": "",
+      "parameters": {},
+      "created_at": "2025-10-30 15:23:55.081+03",
+      "policy_type": 179
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 202,
+    "fields": {
+      "name": "Parolasız Sudo Yetkisi",
+      "description": "",
+      "parameters": {
+        "commands": "/usr/sbin/reboot"
+      },
+      "created_at": "2025-10-30 16:34:49.023+03",
+      "policy_type": 183
+    }
+  },
+  {
+    "model": "policy.policy",
+    "pk": 204,
+    "fields": {
+      "name": "Bootloader Parolasını Devre Dışı Bırak",
+      "description": "",
+      "parameters": {},
+      "created_at": "2025-11-06 15:01:46.412+03",
+      "policy_type": 166
+    }
+  }
+]

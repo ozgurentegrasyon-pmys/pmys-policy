@@ -1,0 +1,14 @@
+.git
+.gitignore
+.dockerignore
+Dockerfile
+**/__pycache__
+**/*.py[cod]
+.venv
+.env
+.env.*
+**/*.sqlite3*
+**/*.pem
+**/*.key
+staticfiles
+data
