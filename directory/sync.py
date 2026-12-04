@@ -1,136 +1,138 @@
 import hashlib
-import logging
+
 from django.conf import settings
-from typing import Dict, Tuple
-from django.db import transaction
-from user.models import User, Group, Organization
+from django.db import connection, transaction
+
+from user.models import Group, Organization, User
+from .ldap_client import LDAPUnavailable
 from .models import DirectoryUserOrigin
 from .services import load_tree, org_container_base
 
-logger = logging.getLogger(__name__)
+
+def source_key():
+    base = f"{settings.AUTH_LDAP_SERVER_URI}|{org_container_base()}"
+    return hashlib.sha256(base.encode()).hexdigest()
 
 
-@transaction.atomic
-def sync_organizations() -> Tuple[int, int]:
-    tree = load_tree()
-    created = updated = 0
-    existing = {o.name: o for o in Organization.objects.all()}
-    for org_data in tree["organizations"]:
-        name = org_data["name"]
-        desc = org_data.get("description", "")
-        if name in existing:
-            org = existing[name]
-            if org.description != desc:
-                org.description = desc
-                org.save()
-                updated += 1
-        else:
-            Organization.objects.create(name=name, description=desc)
-            created += 1
-    logger.info("sync_organizations: created=%d updated=%d", created, updated)
-    return (created, updated)
+def _entry_key(entry):
+    key = entry.get("entryUUID")
+    if not key:
+        raise LDAPUnavailable("Dizin kaydının kalıcı kimliği okunamadığı için eşitleme durduruldu.")
+    return key
 
 
-@transaction.atomic
-def sync_groups() -> Tuple[int, int]:
-    tree = load_tree()
-    created = updated = 0
-    existing = {g.name: g for g in Group.objects.select_related("organization").all()}
-    orgs = {o.name: o for o in Organization.objects.all()}
-    inserted_names = set()
-    for org_data in tree["organizations"]:
-        org = orgs.get(org_data["name"])
-        for g in org_data["groups"]:
-            name = g["name"]
-            if name in inserted_names:
-                logger.debug("Skipping duplicate group in sync: %s", name)
-                continue
-            desc = g.get("description", "")
-            if name in existing:
-                group = existing[name]
-                changed = False
-                if group.description != desc:
-                    group.description = desc
-                    changed = True
-                if group.organization != org:
-                    group.organization = org
-                    changed = True
-                if changed:
-                    group.save()
-                    updated += 1
-            else:
-                Group.objects.create(name=name, description=desc, organization=org)
-                created += 1
-                inserted_names.add(name)
-    logger.info("sync_groups: created=%d updated=%d", created, updated)
-    return (created, updated)
+def _mirror(model, entry, source, counts, **extra):
+    fields = {"name": entry["name"], "description": entry.get("description") or "", **extra}
+    row, created = model.objects.get_or_create(
+        directory_source=source, directory_key=_entry_key(entry), defaults=fields,
+    )
+    if created:
+        counts[0] += 1
+    else:
+        changed = [key for key, value in fields.items() if getattr(row, key) != value]
+        if changed:
+            for key in changed:
+                setattr(row, key, fields[key])
+            row.save(update_fields=changed)
+            counts[1] += 1
+    return row
 
 
-@transaction.atomic
-def sync_users() -> Tuple[int, int, int]:
-    tree = load_tree()
-    source = hashlib.sha256(f"{settings.AUTH_LDAP_SERVER_URI}|{org_container_base()}".encode()).hexdigest()
-    seen = set()
+def _users(organizations, groups, source):
     created = updated = linked = 0
-    existing_users = {u.username: u for u in User.objects.all()}
-    directory_groups = {g["name"] for org in tree["organizations"] for g in org["groups"]}
-    groups_map = {g.name: g for g in Group.objects.filter(name__in=directory_groups)}
-    for org_data in tree["organizations"]:
-        for u in org_data["users"]:
-            uname = u["uid"]
-            if not uname:
+    existing = {row.username: row for row in User.objects.all()}
+    owned = set(DirectoryUserOrigin.objects.filter(source=source).values_list("user_id", flat=True))
+    seen = set()
+    by_dn = {}
+    by_uid = {}
+    usernames = set()
+    for org in organizations:
+        for entry in org["users"]:
+            uid = entry["uid"]
+            if not uid:
                 continue
-            email = u.get("mail") or f"{uname}@example.invalid"
-            first_name = u.get("givenName") or ""
-            last_name = u.get("sn") or ""
-            is_active = u.get("isActive", True)
-            user_groups = u.get("groups", [])
-            if uname in existing_users:
-                user = existing_users[uname]
-                changed = False
-                if user.email != email:
-                    user.email = email
-                    changed = True
-                if user.first_name != first_name:
-                    user.first_name = first_name
-                    changed = True
-                if user.last_name != last_name:
-                    user.last_name = last_name
-                    changed = True
-                if user.is_active != is_active:
-                    user.is_active = is_active
-                    changed = True
-                if changed:
-                    user.save()
-                    updated += 1
-            else:
-                user = User.objects.create(
-                    username=uname,
-                    email=email,
-                    first_name=first_name,
-                    last_name=last_name,
-                    is_active=is_active,
-                )
+            if uid in usernames:
+                raise LDAPUnavailable("Bir kullanıcı adı birden fazla dizin kaydında bulunduğu için eşitleme durduruldu.")
+            usernames.add(uid)
+            values = {
+                "email": entry.get("mail") or f"{uid}@example.invalid",
+                "first_name": entry.get("givenName") or "",
+                "last_name": entry.get("sn") or "",
+                "is_active": entry.get("isActive", True),
+            }
+            user = existing.get(uid)
+            if user is None:
+                user = User.objects.create(username=uid, **values)
+                DirectoryUserOrigin.objects.create(user=user, source=source)
+                existing[uid] = user
+                owned.add(user.pk)
                 created += 1
+            elif user.pk not in owned:
+                continue
+            else:
+                changed = [key for key, value in values.items() if getattr(user, key) != value]
+                if changed:
+                    for key in changed:
+                        setattr(user, key, values[key])
+                    user.save(update_fields=changed)
+                    updated += 1
             seen.add(user.pk)
-            DirectoryUserOrigin.objects.update_or_create(user=user, defaults={"source": source})
-            for gname, gobj in groups_map.items():
-                if gname in user_groups:
-                    if not gobj.users.filter(id=user.id).exists():
-                        gobj.users.add(user)
-                        linked += 1
-                elif gobj.users.filter(id=user.id).exists():
-                    gobj.users.remove(user)
-    missing = DirectoryUserOrigin.objects.filter(source=source).exclude(user_id__in=seen)
-    updated += User.objects.filter(pk__in=missing.values("user_id"), is_active=True).update(is_active=False)
-    Group.users.through.objects.filter(user_id__in=missing.values("user_id"), group__name__in=directory_groups).delete()
-    logger.info("sync_users: created=%d updated=%d linked=%d", created, updated, linked)
-    return (created, updated, linked)
+            by_dn[entry["dn"].casefold()] = user.pk
+            by_uid[uid] = user.pk
+    updated += User.objects.filter(pk__in=owned - seen, is_active=True).update(is_active=False)
+    for entry, group in groups:
+        expected = {by_dn[dn.casefold()] for dn in entry.get("members", []) if dn.casefold() in by_dn}
+        expected.update(by_uid[uid] for uid in entry.get("memberUids", []) if uid in by_uid)
+        current = set(group.users.values_list("pk", flat=True))
+        removed = (current & owned) - expected
+        added = expected - current
+        if removed:
+            group.users.remove(*removed)
+        if added:
+            group.users.add(*added)
+            linked += len(added)
+    return created, updated, linked
 
 
-def full_sync() -> Dict[str, Tuple[int, int, int]]:
-    r = {}
-    r["orgs"] = sync_organizations()
-    r["groups"] = sync_groups()
-    r["users"] = sync_users()
-    return r
+@transaction.atomic
+def _synchronize(level):
+    source = source_key()
+    if connection.vendor == "postgresql":
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [int(source[:15], 16)])
+    organizations = load_tree(with_identity=True)["organizations"]
+    org_counts, group_counts = [0, 0], [0, 0]
+    present = set()
+    groups = []
+    for entry in organizations:
+        org = _mirror(Organization, entry, source, org_counts)
+        present.add(org.pk)
+        if level != "orgs":
+            for item in entry["groups"]:
+                group = _mirror(Group, item, source, group_counts, organization_id=org.pk)
+                groups.append((item, group))
+    if level != "orgs":
+        Group.objects.filter(directory_source=source).exclude(pk__in=[g.pk for _, g in groups]).delete()
+    stale = Organization.objects.filter(directory_source=source).exclude(pk__in=present)
+    Group.objects.filter(organization__in=stale).exclude(directory_source=source).update(organization=None)
+    stale.delete()
+    result = {"orgs": tuple(org_counts), "groups": tuple(group_counts)}
+    if level == "users":
+        result["users"] = _users(organizations, groups, source)
+    return result
+
+
+def sync_organizations():
+    return _synchronize("orgs")["orgs"]
+
+
+def sync_groups():
+    return _synchronize("groups")["groups"]
+
+
+def sync_users():
+    return _synchronize("users")["users"]
+
+
+def full_sync():
+    return _synchronize("users")

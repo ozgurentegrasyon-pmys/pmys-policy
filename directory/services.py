@@ -6,7 +6,7 @@ from django.conf import settings
 from ldap3 import BASE, SUBTREE as LDAP_SUBTREE, LEVEL as LDAP_LEVEL
 from ldap3.core.exceptions import LDAPAttributeError
 from ldap3.utils.conv import escape_filter_chars
-from ldap3.utils.dn import escape_rdn, safe_rdn
+from ldap3.utils.dn import escape_rdn, safe_dn, safe_rdn
 from .ldap_client import LDAPUnavailable, ldap_conn
 from .utils import ADD, DELETE, REPLACE
 
@@ -27,11 +27,11 @@ def org_container_base() -> str:
 
 
 def org_dn(org_name: str) -> str:
-    return f"ou={org_name},{org_container_base()}"
+    return f"ou={escape_rdn(org_name)},{org_container_base()}"
 
 
 def group_dn(group_cn: str, org_dn_str: str) -> str:
-    return f"cn={group_cn},{org_dn_str}"
+    return f"cn={escape_rdn(group_cn)},{org_dn_str}"
 
 
 def user_dn(uid: str, group_dn_str: str) -> str:
@@ -53,13 +53,13 @@ def _attr(entry, key, default=None):
         return default
 
 
-def load_tree() -> Dict:
+def load_tree(with_identity=False) -> Dict:
     with ldap_conn() as c:
         c.search(
             search_base=org_container_base(),
             search_scope=LDAP_LEVEL,
             search_filter="(objectClass=organizationalUnit)",
-            attributes=["ou", "description"],
+            attributes=["ou", "description"] + (["entryUUID"] if with_identity else []),
         )
         if c.result["result"] != 0:
             raise LDAPUnavailable()
@@ -78,7 +78,7 @@ def load_tree() -> Dict:
                 search_base=o_dn,
                 search_scope=LDAP_LEVEL,
                 search_filter=group_filter,
-                attributes=["cn", "description", "member", "memberUid", "gidNumber"],
+                attributes=["cn", "description", "member", "memberUid", "gidNumber"] + (["entryUUID"] if with_identity else []),
             )
             if c.result["result"] != 0:
                 raise LDAPUnavailable()
@@ -92,6 +92,7 @@ def load_tree() -> Dict:
                 groups.append(
                     {
                         "dn": g_dn,
+                        **({"entryUUID": str(_attr(g, "entryUUID", "") or "")} if with_identity else {}),
                         "name": g_name,
                         "description": g_desc,
                         "members": members,
@@ -150,6 +151,7 @@ def load_tree() -> Dict:
             orgs.append(
                 {
                     "dn": o_dn,
+                    **({"entryUUID": str(_attr(o, "entryUUID", "") or "")} if with_identity else {}),
                     "name": o_name,
                     "description": o_desc,
                     "groups": groups,
@@ -186,20 +188,63 @@ def create_organization(name: str, description: str = "") -> str:
     return dn
 
 
-def update_organization(dn: str, name: Optional[str] = None, description: Optional[str] = None):
+def _renamed_dn(dn, old_dn, new_dn):
+    parts = safe_dn(dn, decompose=True)
+    suffix = safe_dn(old_dn, decompose=True)
+    if len(parts) < len(suffix):
+        return dn
+    for actual, original in zip(parts[-len(suffix):], suffix):
+        if any(a.casefold() != b.casefold() for a, b in zip(actual, original)):
+            return dn
+    return "".join(key + "=" + value + separator for key, value, separator in parts[:-len(suffix)]) + new_dn
+
+
+def _rewrite_members(c, old_dn, new_dn):
+    c.search(org_container_base(), "(objectClass=groupOfNames)", LDAP_SUBTREE, attributes=["member"])
+    if c.result["result"] != 0:
+        raise ValueError(c.result)
+    for group in list(c.entries):
+        members = group.entry_attributes_as_dict.get("member", [])
+        replaced = {v: _renamed_dn(v, old_dn, new_dn) for v in members}
+        removed = [v for v in members if replaced[v] != v]
+        if not removed:
+            continue
+        added = [replaced[v] for v in removed if replaced[v] not in members]
+        changes = [(DELETE, removed)]
+        if added:
+            changes.append((ADD, added))
+        if not c.modify(group.entry_dn, {"member": changes}):
+            raise ValueError(c.result)
+
+
+def _update_container(dn, attribute, name, description):
     with ldap_conn() as c:
-        if description is not None:
-            values = [description.strip()] if description.strip() else []
-            if not c.modify(dn, {"description": [(REPLACE, values)]}):
-                raise ValueError(c.result)
+        new_dn = dn
         if name:
-            new_rdn = f"ou={escape_rdn(name)}"
             old_rdn = safe_rdn(dn)[0]
+            new_rdn = f"{attribute}={escape_rdn(name)}"
             if new_rdn != old_rdn:
+                new_dn = new_rdn + dn[len(old_rdn):]
                 if not c.modify_dn(dn, new_rdn, True):
                     raise ValueError(c.result)
-                return new_rdn + dn[len(old_rdn):]
-    return dn
+        try:
+            if new_dn != dn:
+                _rewrite_members(c, dn, new_dn)
+            if description is not None:
+                values = [description.strip()] if description.strip() else []
+                if not c.modify(new_dn, {"description": [(REPLACE, values)]}):
+                    raise ValueError(c.result)
+        except ValueError:
+            if new_dn != dn:
+                if not c.modify_dn(new_dn, old_rdn, True):
+                    raise ValueError(c.result)
+                _rewrite_members(c, new_dn, dn)
+            raise
+        return new_dn
+
+
+def update_organization(dn: str, name: Optional[str] = None, description: Optional[str] = None):
+    return _update_container(dn, "ou", name, description)
 
 
 def delete_organization(dn: str):
@@ -240,7 +285,7 @@ def _next_number(attr_name: str, base: str) -> int:
 
 
 def create_group(org_dn: str, cn: str, description: Optional[str] = None):
-    gdn = f"cn={cn},{org_dn}"
+    gdn = group_dn(cn, org_dn)
     desc = _opt_str(description)
     ocs = ["top"]
     attrs = {"cn": cn}
@@ -263,20 +308,7 @@ def create_group(org_dn: str, cn: str, description: Optional[str] = None):
 
 
 def update_group(dn: str, name: Optional[str] = None, description: Optional[str] = None):
-    with ldap_conn() as c:
-        changes = {}
-        if description is not None:
-            desc = _opt_str(description)
-            if desc is None:
-                changes["description"] = [(DELETE, [])]
-            else:
-                changes["description"] = [(REPLACE, [desc])]
-        if changes and (not c.modify(dn, changes)):
-            raise ValueError(c.result)
-        if name:
-            new_rdn = f"cn={name}"
-            if not c.modify_dn(dn, new_rdn, True):
-                raise ValueError(c.result)
+    return _update_container(dn, "cn", name, description)
 
 
 def delete_group(dn: str):

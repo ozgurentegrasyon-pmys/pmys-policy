@@ -178,8 +178,8 @@ class GroupDetailView(APIView):
     def put(self, request, b64dn: str):
         name = request.data.get("name")
         desc = (request.data.get("description") or "").strip()
-        svc.update_group(b64d(b64dn), name, desc)
-        return Response({"ok": True})
+        dn = svc.update_group(b64d(b64dn), name, desc)
+        return Response({"ok": True, "dn": dn})
 
     def delete(self, request, b64dn: str):
         svc.delete_group(b64d(b64dn))
@@ -206,9 +206,10 @@ class UserDetailView(APIView):
 
     def delete(self, request, b64dn: str):
         from user.models import User
+        from .sync import source_key
 
         uid = svc.delete_user(b64d(b64dn))
-        User.objects.filter(username=uid).update(is_active=False)
+        User.objects.filter(username=uid, directoryuserorigin__source=source_key()).update(is_active=False)
         return Response(status=204)
 
 

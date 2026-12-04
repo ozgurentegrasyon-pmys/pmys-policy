@@ -17,7 +17,9 @@ class User(models.Model):
 
 
 class Group(models.Model):
-    name = models.CharField(max_length=150, unique=True)
+    name = models.CharField(max_length=150)
+    directory_source = models.CharField(max_length=64, blank=True, default="", editable=False)
+    directory_key = models.CharField(max_length=512, blank=True, default="", editable=False)
     description = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     users = models.ManyToManyField(User, related_name="groups", blank=True)
@@ -25,14 +27,28 @@ class Group(models.Model):
         "Organization", related_name="groups", on_delete=models.CASCADE, null=True, blank=True
     )
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["name"], condition=models.Q(directory_source=""), name="unique_local_group_name"),
+            models.UniqueConstraint(fields=["directory_source", "directory_key"], condition=~models.Q(directory_source=""), name="unique_directory_group"),
+        ]
+
     def __str__(self):
         return self.name
 
 
 class Organization(models.Model):
-    name = models.CharField(max_length=255, unique=True)
+    name = models.CharField(max_length=255)
+    directory_source = models.CharField(max_length=64, blank=True, default="", editable=False)
+    directory_key = models.CharField(max_length=512, blank=True, default="", editable=False)
     description = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["name"], condition=models.Q(directory_source=""), name="unique_local_organization_name"),
+            models.UniqueConstraint(fields=["directory_source", "directory_key"], condition=~models.Q(directory_source=""), name="unique_directory_organization"),
+        ]
 
     def __str__(self):
         return self.name

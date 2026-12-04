@@ -157,9 +157,14 @@ class DirectoryOriginTests(TestCase):
 
         local = User.objects.create(username="local-only")
         manual = Group.objects.create(name="Manual")
-        directory = Group.objects.create(name="Directory")
-        load.return_value = {"organizations": [{"groups": [{"name": directory.name}], "users": [{"uid": "directory-only", "groups": [directory.name]}]}]}
+        org_dn = "ou=Office,dc=fixture"
+        group_dn = "cn=Directory," + org_dn
+        user_dn = "uid=directory-only," + group_dn
+        load.return_value = {"organizations": [{"dn": org_dn, "entryUUID": "office-id", "name": "Office", "groups": [
+            {"dn": group_dn, "entryUUID": "group-id", "name": "Directory", "members": [user_dn]}
+        ], "users": [{"dn": user_dn, "uid": "directory-only", "groups": ["Directory"]}]}]}
         sync_users()
+        directory = Group.objects.get(name="Directory")
         account = User.objects.get(username="directory-only")
         manual.users.add(account)
         load.side_effect = LDAPUnavailable()

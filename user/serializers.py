@@ -9,7 +9,7 @@ class GroupSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Group
-        fields = "__all__"
+        exclude = ["directory_source", "directory_key"]
 
     def get_user_count(self, obj):
         return obj.users.count()
@@ -31,7 +31,7 @@ class OrganizationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Organization
-        fields = "__all__"
+        exclude = ["directory_source", "directory_key"]
 
     def get_group_count(self, obj):
         return obj.groups.count()
