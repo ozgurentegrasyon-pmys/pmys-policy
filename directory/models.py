@@ -40,3 +40,8 @@ class LdapOrganization(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class DirectoryUserOrigin(models.Model):
+    user = models.OneToOneField("user.User", on_delete=models.CASCADE, primary_key=True)
+    source = models.CharField(max_length=64)

@@ -6,7 +6,7 @@ from django.utils import timezone as djtz
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from django.http import HttpResponseBadRequest, Http404
-from django.db.models import Q
+from django.db.models import Max, Q
 from django.db import transaction
 from utils.pagination import OptionalPagination
 from client.models import Client
@@ -22,8 +22,9 @@ from . import services as svc
 
 class ClientsListView(APIView):
     def get(self, request):
-        qs = Client.objects.all().order_by("hostname")
-        data = ClientLiteSerializer(qs, many=True).data
+        clients = list(Client.objects.annotate(last_logged_at=Max("logs__timestamp")).order_by("hostname", "id"))
+        svc.populate_rotation_status(clients)
+        data = ClientLiteSerializer(clients, many=True).data
         return Response(data)
 
 
@@ -73,7 +74,7 @@ class ClientRotateByKeyView(APIView):
         try:
             meta = svc.rotate_now_for_machine_key(key, user)
             return Response({"ok": True, "meta": meta}, status=202)
-        except Exception as e:
+        except ValueError as e:
             return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
 
@@ -111,21 +112,10 @@ class PolicyViewSet(viewsets.ModelViewSet):
 def client_accounts(request, key: str):
     try:
         c = svc._get_client_by_key(key)
-        uuid = c.uuid
-    except Exception:
-        return Response([], status=200)
-    qs = LapsAssignment.objects.filter(enabled=True).filter(Q(target_type="client", target_id=uuid))
-    names = []
-    for a in qs:
-        names.append(a.account_name_override or a.policy.account_name or "Administrator")
-    out, seen = ([], set())
-    for n in names:
-        if n not in seen:
-            out.append({"account_name": n})
-            seen.add(n)
-    if not out:
-        out = [{"account_name": "Administrator"}]
-    return Response(out)
+    except ValueError:
+        return Response([])
+    account = svc.rotation_targets([c])[c.pk].account
+    return Response([{"account_name": account}] if account else [])
 
 
 @api_view(["GET"])

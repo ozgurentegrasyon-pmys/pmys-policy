@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from contextlib import nullcontext
 
 from django.conf import settings
@@ -148,3 +148,50 @@ class DirectoryPDFTests(TestCase):
             "group",
         )
         self.assertTrue(result.read().startswith(b"%PDF-"))
+
+class DirectoryOriginTests(TestCase):
+    @patch("directory.sync.load_tree")
+    def test_complete_sync_only_retires_known_directory_users_and_memberships(self, load):
+        from directory.sync import sync_users
+        from user.models import Group, User
+
+        local = User.objects.create(username="local-only")
+        manual = Group.objects.create(name="Manual")
+        directory = Group.objects.create(name="Directory")
+        load.return_value = {"organizations": [{"groups": [{"name": directory.name}], "users": [{"uid": "directory-only", "groups": [directory.name]}]}]}
+        sync_users()
+        account = User.objects.get(username="directory-only")
+        manual.users.add(account)
+        load.side_effect = LDAPUnavailable()
+        with self.assertRaises(LDAPUnavailable):
+            sync_users()
+        account.refresh_from_db()
+        self.assertTrue(account.is_active)
+        load.side_effect = None
+        load.return_value["organizations"][0]["users"] = []
+        sync_users()
+        account.refresh_from_db()
+        local.refresh_from_db()
+        self.assertFalse(account.is_active)
+        self.assertTrue(local.is_active)
+        self.assertTrue(manual.users.filter(pk=account.pk).exists())
+        self.assertFalse(directory.users.filter(pk=account.pk).exists())
+
+    @patch("directory.services.remove_membership")
+    @patch("directory.services.ldap_conn")
+    def test_rejected_delete_restores_the_completed_membership_changes(self, connection, remove):
+        c = Mock()
+        connection.side_effect = lambda: nullcontext(c)
+        person = Mock()
+        person.__getitem__ = Mock(return_value=Mock(value="test-user"))
+        group = Mock(entry_dn="cn=team,dc=example")
+        def search(base, *args, **kwargs):
+            c.entries = [group] if base == services.org_container_base() else [person]
+            c.result = {"result": 0}
+        c.search.side_effect = search
+        c.delete.return_value = False
+        restore = {"member": [(services.ADD, ["uid=test-user,dc=example"])]}
+        remove.return_value = restore
+        with self.assertRaises(ValueError):
+            services.delete_user("uid=test-user,dc=example")
+        c.modify.assert_called_once_with(group.entry_dn, restore)

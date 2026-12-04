@@ -5,7 +5,9 @@ from typing import Dict, Optional
 from django.conf import settings
 from ldap3 import BASE, SUBTREE as LDAP_SUBTREE, LEVEL as LDAP_LEVEL
 from ldap3.core.exceptions import LDAPAttributeError
-from .ldap_client import ldap_conn
+from ldap3.utils.conv import escape_filter_chars
+from ldap3.utils.dn import escape_rdn, safe_rdn
+from .ldap_client import LDAPUnavailable, ldap_conn
 from .utils import ADD, DELETE, REPLACE
 
 CFG = settings.LDAP_API
@@ -59,6 +61,8 @@ def load_tree() -> Dict:
             search_filter="(objectClass=organizationalUnit)",
             attributes=["ou", "description"],
         )
+        if c.result["result"] != 0:
+            raise LDAPUnavailable()
         orgs = []
         for o in c.entries:
             o_dn = o.entry_dn
@@ -76,6 +80,8 @@ def load_tree() -> Dict:
                 search_filter=group_filter,
                 attributes=["cn", "description", "member", "memberUid", "gidNumber"],
             )
+            if c.result["result"] != 0:
+                raise LDAPUnavailable()
             groups = []
             for g in c.entries:
                 g_dn = g.entry_dn
@@ -98,7 +104,6 @@ def load_tree() -> Dict:
                 "sn",
                 "mail",
                 "telephoneNumber",
-                "userPassword",
                 "uidNumber",
                 "gidNumber",
                 "homeDirectory",
@@ -117,6 +122,8 @@ def load_tree() -> Dict:
                 _search_users(base_attrs + [lock_attr])
             except LDAPAttributeError:
                 _search_users(base_attrs)
+            if c.result["result"] != 0:
+                raise LDAPUnavailable()
             users = []
             for u in c.entries:
                 user_groups = []
@@ -133,7 +140,6 @@ def load_tree() -> Dict:
                         "sn": _attr(u, "sn", ""),
                         "mail": _attr(u, "mail", ""),
                         "phone": _attr(u, "telephoneNumber", ""),
-                        "userPassword": _attr(u, "userPassword", ""),
                         "uidNumber": _attr(u, "uidNumber"),
                         "gidNumber": _attr(u, "gidNumber"),
                         "homeDirectory": _attr(u, "homeDirectory", ""),
@@ -182,18 +188,18 @@ def create_organization(name: str, description: str = "") -> str:
 
 def update_organization(dn: str, name: Optional[str] = None, description: Optional[str] = None):
     with ldap_conn() as c:
-        changes = {}
         if description is not None:
-            if description.strip():
-                changes["description"] = [(REPLACE, [description.strip()])]
-            else:
-                changes["description"] = [(DELETE, [])]
-        if changes and (not c.modify(dn, changes)):
-            raise ValueError(c.result)
-        if name:
-            new_rdn = f"ou={name}"
-            if not c.modify_dn(dn, new_rdn, True):
+            values = [description.strip()] if description.strip() else []
+            if not c.modify(dn, {"description": [(REPLACE, values)]}):
                 raise ValueError(c.result)
+        if name:
+            new_rdn = f"ou={escape_rdn(name)}"
+            old_rdn = safe_rdn(dn)[0]
+            if new_rdn != old_rdn:
+                if not c.modify_dn(dn, new_rdn, True):
+                    raise ValueError(c.result)
+                return new_rdn + dn[len(old_rdn):]
+    return dn
 
 
 def delete_organization(dn: str):
@@ -321,16 +327,20 @@ def add_membership(user_dn_str: str, group_dn_str: str, uid: Optional[str] = Non
 def remove_membership(user_dn_str: str, group_dn_str: str, uid: Optional[str] = None):
     with ldap_conn() as c:
         e, ocs, members, member_uids = _group_state(group_dn_str)
-        if "groupofnames" in ocs:
-            mems = set(members or [])
-            if user_dn_str in mems:
-                if len(mems) <= 1:
-                    print(f"[WARN] {group_dn_str} son member olduğu için silinemedi")
-                else:
-                    c.modify(group_dn_str, {"member": [(DELETE, [user_dn_str])]})
-        if "posixgroup" in ocs and uid:
-            if uid in (member_uids or []):
-                c.modify(group_dn_str, {"memberUid": [(DELETE, [uid])]})
+        changes = {}
+        if "groupofnames" in ocs and user_dn_str in members:
+            changes["member"] = [(DELETE, [user_dn_str])]
+            if len(members) == 1:
+                placeholder = SEED_MEMBER_DN or domain_base()
+                changes["member"].insert(0, (ADD, [placeholder]))
+        if "posixgroup" in ocs and uid in member_uids:
+            changes["memberUid"] = [(DELETE, [uid])]
+        if changes and not c.modify(group_dn_str, changes):
+            raise ValueError(c.result)
+        return {
+            attr: [(ADD if op == DELETE else DELETE, values) for op, values in reversed(operations)]
+            for attr, operations in changes.items()
+        }
 
 
 def suggest_ids(org_dn_str: str, group_dn_str: Optional[str] = None) -> Dict[str, int]:
@@ -500,8 +510,27 @@ def update_user(dn: str, data: Dict):
 
 def delete_user(dn: str):
     with ldap_conn() as c:
-        if not c.delete(dn):
-            raise ValueError(c.result)
+        c.search(dn, "(objectClass=posixAccount)", BASE, attributes=["uid"])
+        if not c.entries or c.result["result"] != 0:
+            raise ValueError("Dizin kullanıcısı okunamadı")
+        uid = _attr(c.entries[0], "uid")
+        lookup = f"(|(member={escape_filter_chars(dn)})(memberUid={escape_filter_chars(uid)}))"
+        c.search(org_container_base(), lookup, LDAP_SUBTREE, attributes=["cn"])
+        if c.result["result"] != 0:
+            raise LDAPUnavailable()
+        groups = [entry.entry_dn for entry in c.entries]
+        removed = {}
+        try:
+            for group in groups:
+                removed[group] = remove_membership(dn, group, uid)
+            if not c.delete(dn):
+                raise ValueError(c.result)
+        except ValueError:
+            for group, restore in removed.items():
+                if restore and not c.modify(group, restore):
+                    raise LDAPUnavailable()
+            raise
+    return uid
 
 
 def move_user(user_dn_str: str, to_group_dn: str):

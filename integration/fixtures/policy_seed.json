@@ -1175,7 +1175,7 @@
     "pk": 67,
     "fields": {
       "name": "check_package_pinning",
-      "description": "Paket Sürüm Sabitleme: Belirli bir paketin sürümünü sabitler ve güncellenmesini engeller.",
+      "description": "Tam bir Debian sürümü seçin. installed-or-candidate, ilk uygulamada kurulu sürümü veya paket kurulu değilse APT adayını sabitler. Sonraki uygulamalarda aynı sürüm korunur.",
       "parameters": {
         "package": "",
         "version": ""
@@ -3456,7 +3456,7 @@
       "description": "",
       "parameters": {
         "package": "htop",
-        "version": "3.0.5-7"
+        "version": "installed-or-candidate"
       },
       "created_at": "2025-09-30 15:16:02.138+03",
       "policy_type": 67
@@ -3485,7 +3485,7 @@
         "group": "idrisagent",
         "owner": "idrisagent",
         "directory": "/srv/paylasim/",
-        "permissions": "644"
+        "permissions": "750"
       },
       "created_at": "2025-09-30 16:03:24.329+03",
       "policy_type": 216

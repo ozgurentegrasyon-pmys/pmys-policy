@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from client.models import Client, ClientLog
+from client.models import Client
 from .models import LapsPolicy, LapsAssignment, LapsAccessLog
 
 
@@ -25,8 +25,10 @@ class LapsAssignmentSerializer(serializers.ModelSerializer):
 
 class ClientLiteSerializer(serializers.ModelSerializer):
     last_seen = serializers.SerializerMethodField()
-    has_secret = serializers.SerializerMethodField()
-    expires_at = serializers.SerializerMethodField()
+    has_secret = serializers.BooleanField(read_only=True)
+    expires_at = serializers.DateTimeField(read_only=True, allow_null=True)
+    rotation_status = serializers.CharField(read_only=True, allow_null=True)
+    rotation_error = serializers.CharField(read_only=True, allow_null=True)
 
     class Meta:
         model = Client
@@ -41,28 +43,12 @@ class ClientLiteSerializer(serializers.ModelSerializer):
             "last_seen",
             "has_secret",
             "expires_at",
+            "rotation_status",
+            "rotation_error",
         ]
 
     def get_last_seen(self, obj: Client):
-        log = ClientLog.objects.filter(client=obj).order_by("-timestamp").first()
-        return log.timestamp if log else None
-
-    def get_has_secret(self, obj: Client):
-        try:
-            from .models import LapsSecret
-
-            return LapsSecret.objects.filter(client=obj).exists()
-        except Exception:
-            return False
-
-    def get_expires_at(self, obj: Client):
-        try:
-            from .models import LapsSecret
-
-            s = LapsSecret.objects.filter(client=obj).order_by("-version").first()
-            return s.expires_at if s else None
-        except Exception:
-            return None
+        return obj.last_seen or getattr(obj, "last_logged_at", None)
 
 
 class LapsPolicySlimSerializer(serializers.ModelSerializer):

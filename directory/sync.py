@@ -1,8 +1,11 @@
+import hashlib
 import logging
+from django.conf import settings
 from typing import Dict, Tuple
 from django.db import transaction
 from user.models import User, Group, Organization
-from .services import load_tree
+from .models import DirectoryUserOrigin
+from .services import load_tree, org_container_base
 
 logger = logging.getLogger(__name__)
 
@@ -66,9 +69,12 @@ def sync_groups() -> Tuple[int, int]:
 @transaction.atomic
 def sync_users() -> Tuple[int, int, int]:
     tree = load_tree()
+    source = hashlib.sha256(f"{settings.AUTH_LDAP_SERVER_URI}|{org_container_base()}".encode()).hexdigest()
+    seen = set()
     created = updated = linked = 0
     existing_users = {u.username: u for u in User.objects.all()}
-    groups_map = {g.name: g for g in Group.objects.all()}
+    directory_groups = {g["name"] for org in tree["organizations"] for g in org["groups"]}
+    groups_map = {g.name: g for g in Group.objects.filter(name__in=directory_groups)}
     for org_data in tree["organizations"]:
         for u in org_data["users"]:
             uname = u["uid"]
@@ -106,6 +112,8 @@ def sync_users() -> Tuple[int, int, int]:
                     is_active=is_active,
                 )
                 created += 1
+            seen.add(user.pk)
+            DirectoryUserOrigin.objects.update_or_create(user=user, defaults={"source": source})
             for gname, gobj in groups_map.items():
                 if gname in user_groups:
                     if not gobj.users.filter(id=user.id).exists():
@@ -113,6 +121,9 @@ def sync_users() -> Tuple[int, int, int]:
                         linked += 1
                 elif gobj.users.filter(id=user.id).exists():
                     gobj.users.remove(user)
+    missing = DirectoryUserOrigin.objects.filter(source=source).exclude(user_id__in=seen)
+    updated += User.objects.filter(pk__in=missing.values("user_id"), is_active=True).update(is_active=False)
+    Group.users.through.objects.filter(user_id__in=missing.values("user_id"), group__name__in=directory_groups).delete()
     logger.info("sync_users: created=%d updated=%d linked=%d", created, updated, linked)
     return (created, updated, linked)
 
