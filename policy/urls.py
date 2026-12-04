@@ -1,5 +1,6 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
+from .target_views import targets
 from .views import (
     PolicyTypeViewSet,
     PolicyViewSet,
@@ -15,4 +16,4 @@ router.register("policies", PolicyViewSet)
 router.register("policy_assignments", PolicyAssignmentViewSet)
 router.register("policy_logs", PolicyLogViewSet)
 router.register("client_policy_logs", ClientPolicyLogViewSet, basename="client_policy_log")
-urlpatterns = [path("", include(router.urls))]
+urlpatterns = [path("targets/", targets), path("", include(router.urls))]

@@ -71,3 +71,25 @@ class AgentCapabilitiesTests(TestCase):
         self.assertEqual(task.status, "failed")
         self.assertTrue(task.error)
         self.assertTrue(self.client_device.policies.filter(pk=self.old.pk).exists())
+
+    def test_group_and_organization_targets_keep_the_published_agent_capabilities(self):
+        from django.conf import settings
+        from django.contrib.auth import get_user_model
+        from user.models import Group, Organization
+
+        get_user_model().objects.create_user("pmys-gateway")
+        organization = Organization.objects.create(name="Deneme")
+        group = Group.objects.create(name="Birim", organization=organization)
+        for scope, target in (("groups", group), ("organizations", organization)):
+            response = self.client.patch(
+                "/policy/targets/",
+                {"targets": {scope: [target.pk]}, "add": [self.old.pk]},
+                content_type="application/json",
+                HTTP_X_PMYS_INTERNAL=settings.PMYS_INTERNAL_TOKEN,
+            )
+            self.assertEqual(response.status_code, 400)
+            self.assertFalse(target.policies.exists())
+            target.policies.add(self.ok)
+            change = PolicySerializer(self.ok, data={"policy_type": self.old.policy_type.pk}, partial=True)
+            self.assertFalse(change.is_valid())
+            target.policies.clear()

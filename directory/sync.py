@@ -38,10 +38,12 @@ def _mirror(model, entry, source, counts, **extra):
     return row
 
 
-def _users(organizations, groups, source):
+def _users(organizations, groups, source, organization_ids):
     created = updated = linked = 0
     existing = {row.username: row for row in User.objects.all()}
     owned = set(DirectoryUserOrigin.objects.filter(source=source).values_list("user_id", flat=True))
+    origins = {row.user_id: row for row in DirectoryUserOrigin.objects.filter(source=source)}
+    by_identity = {row.entry_uuid: row.user for row in DirectoryUserOrigin.objects.filter(source=source).exclude(entry_uuid="").select_related("user")}
     seen = set()
     by_dn = {}
     by_uid = {}
@@ -55,21 +57,34 @@ def _users(organizations, groups, source):
                 raise LDAPUnavailable("Bir kullanıcı adı birden fazla dizin kaydında bulunduğu için eşitleme durduruldu.")
             usernames.add(uid)
             values = {
-                "email": entry.get("mail") or f"{uid}@example.invalid",
+                "organization_id": organization_ids[_entry_key(org)],
+                "email": entry.get("mail") or "",
                 "first_name": entry.get("givenName") or "",
                 "last_name": entry.get("sn") or "",
                 "is_active": entry.get("isActive", True),
             }
-            user = existing.get(uid)
+            identity = entry.get("entryUUID") or ""
+            user = by_identity.get(identity) if identity else None
+            named = existing.get(uid)
+            if user and named and user.pk != named.pk:
+                raise LDAPUnavailable("Dizin kullanıcı adı başka bir Politika kaydına ait.")
+            user = user or named
             if user is None:
                 user = User.objects.create(username=uid, **values)
-                DirectoryUserOrigin.objects.create(user=user, source=source)
+                DirectoryUserOrigin.objects.create(user=user, source=source, entry_uuid=identity)
                 existing[uid] = user
                 owned.add(user.pk)
                 created += 1
             elif user.pk not in owned:
                 continue
             else:
+                origin = origins[user.pk]
+                if origin.entry_uuid and origin.entry_uuid != identity:
+                    continue
+                if identity and not origin.entry_uuid:
+                    origin.entry_uuid = identity
+                    origin.save(update_fields=["entry_uuid"])
+                values["username"] = uid
                 changed = [key for key, value in values.items() if getattr(user, key) != value]
                 if changed:
                     for key in changed:
@@ -94,19 +109,25 @@ def _users(organizations, groups, source):
     return created, updated, linked
 
 
-@transaction.atomic
-def _synchronize(level):
-    source = source_key()
+def lock_source(source):
     if connection.vendor == "postgresql":
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_xact_lock(%s)", [int(source[:15], 16)])
+
+
+@transaction.atomic
+def _synchronize(level):
+    source = source_key()
+    lock_source(source)
     organizations = load_tree(with_identity=True)["organizations"]
+    organization_ids = {}
     org_counts, group_counts = [0, 0], [0, 0]
     present = set()
     groups = []
     for entry in organizations:
         org = _mirror(Organization, entry, source, org_counts)
         present.add(org.pk)
+        organization_ids[_entry_key(entry)] = org.pk
         if level != "orgs":
             for item in entry["groups"]:
                 group = _mirror(Group, item, source, group_counts, organization_id=org.pk)
@@ -118,7 +139,7 @@ def _synchronize(level):
     stale.delete()
     result = {"orgs": tuple(org_counts), "groups": tuple(group_counts)}
     if level == "users":
-        result["users"] = _users(organizations, groups, source)
+        result["users"] = _users(organizations, groups, source, organization_ids)
     return result
 
 

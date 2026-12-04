@@ -8,6 +8,7 @@ from user.models import User
 def has_assignments(queryset):
     return queryset.filter(
         Q(clients__isnull=False) | Q(users__isnull=False) | Q(assignments__isnull=False) | Q(ldapusers__isnull=False)
+        | Q(target_groups__isnull=False) | Q(target_organizations__isnull=False)
     ).exists()
 
 
@@ -73,7 +74,7 @@ class PolicyAssignmentSerializer(serializers.ModelSerializer):
         attrs = super().validate(attrs)
         policy = attrs.get("policy") or getattr(self.instance, "policy", None)
         recipient = attrs.get("assigned_to") or getattr(self.instance, "assigned_to", None)
-        unchanged = self.instance and self.instance.policy_id == policy.pk and self.instance.assigned_to_id == recipient.pk
+        unchanged = self.instance and self.instance.policy_id == policy.pk and self.instance.assigned_to_id == getattr(recipient, "pk", None)
         if policy and not unchanged:
             ensure_new_assignments([policy])
         return attrs
@@ -87,11 +88,15 @@ class PolicyAssignmentSerializer(serializers.ModelSerializer):
             "id",
             "policy_id",
             "assigned_to_id",
+            "scope",
+            "target_id",
+            "target_name",
+            "action",
             "policy",
             "assigned_to_username",
             "created_at",
         ]
-        read_only_fields = ["id", "created_at"]
+        read_only_fields = ["id", "created_at", "scope", "target_id", "target_name", "action"]
 
 
 class PolicyLogSerializer(serializers.ModelSerializer):

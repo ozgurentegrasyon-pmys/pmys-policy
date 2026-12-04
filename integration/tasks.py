@@ -4,10 +4,14 @@ import json
 import requests
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from client.models import ClientLog
 from policy.capabilities import SUPPORTED
+
+from client.models import Client
+from policy.targets import effective_policies, with_target_policies
 
 from .models import AgentTask
 
@@ -26,9 +30,21 @@ def enqueue(client, action, payload, fingerprint=""):
 
 def dispatch(task_id):
     with transaction.atomic():
+        metadata = AgentTask.objects.only("client_id", "action").get(pk=task_id)
+        if metadata.action == "apply_policies":
+            Client.objects.select_for_update().get(pk=metadata.client_id)
         task = AgentTask.objects.select_for_update().select_related("client").get(pk=task_id)
         if task.status != "pending":
             return task
+        if task.action == "apply_policies":
+            newer = AgentTask.objects.filter(client_id=task.client_id, action=task.action).filter(
+                Q(created_at__gt=task.created_at) | Q(created_at=task.created_at, pk__gt=task.pk)
+            )
+            if newer.exists():
+                task.status = "superseded"
+                task.completed_at = timezone.now()
+                task.save(update_fields=["status", "completed_at"])
+                return task
         if task.action == "apply_policies":
             groups = task.payload.get("policies", {})
             if any(item.get("policy_type__name") not in SUPPORTED for items in groups.values() for item in items):
@@ -68,12 +84,10 @@ def dispatch(task_id):
 
 def desired_policies(client):
     user_policies = []
-    for user in (
-        client.users_logged_in.filter(is_active=True)
-        .order_by("pk")
-        .prefetch_related("policies__policy_type")
-    ):
-        for policy in user.policies.filter(policy_type__name__in=SUPPORTED).select_related("policy_type").order_by("pk"):
+    for user in with_target_policies(client.users_logged_in.filter(is_active=True).order_by("pk")):
+        for policy in effective_policies(user):
+            if policy.policy_type.name not in SUPPORTED:
+                continue
             user_policies.append(
                 {
                     "id": policy.pk,
@@ -102,10 +116,10 @@ def desired_policies(client):
 def sync_policies(client):
     if not client.pmys_device_id:
         return
-    payload = desired_policies(client)
-    fingerprint = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     with transaction.atomic():
-        type(client).objects.select_for_update().get(pk=client.pk)
+        client = type(client).objects.select_for_update().get(pk=client.pk)
+        payload = desired_policies(client)
+        fingerprint = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
         previous = AgentTask.objects.filter(client=client, action="apply_policies").first()
         if previous and previous.fingerprint == fingerprint:
             return previous

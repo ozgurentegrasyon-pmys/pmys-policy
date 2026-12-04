@@ -35,7 +35,7 @@ def group_dn(group_cn: str, org_dn_str: str) -> str:
 
 
 def user_dn(uid: str, group_dn_str: str) -> str:
-    return f"uid={uid},{group_dn_str}"
+    return f"uid={escape_rdn(uid)},{group_dn_str}"
 
 
 def _opt_str(v: Optional[str]) -> Optional[str]:
@@ -108,7 +108,10 @@ def load_tree(with_identity=False) -> Dict:
                 "uidNumber",
                 "gidNumber",
                 "homeDirectory",
+                "loginShell",
             ]
+            if with_identity:
+                base_attrs.append("entryUUID")
             lock_attr = "shadowExpire" if LOCK_METHOD == "shadow" else "pwdAccountLockedTime"
 
             def _search_users(attrs):
@@ -137,6 +140,7 @@ def load_tree(with_identity=False) -> Dict:
                     {
                         "dn": u.entry_dn,
                         "uid": _attr(u, "uid", ""),
+                        **({"entryUUID": str(_attr(u, "entryUUID", "") or "")} if with_identity else {}),
                         "givenName": _attr(u, "givenName", ""),
                         "sn": _attr(u, "sn", ""),
                         "mail": _attr(u, "mail", ""),
@@ -144,6 +148,7 @@ def load_tree(with_identity=False) -> Dict:
                         "uidNumber": _attr(u, "uidNumber"),
                         "gidNumber": _attr(u, "gidNumber"),
                         "homeDirectory": _attr(u, "homeDirectory", ""),
+                        "loginShell": _attr(u, "loginShell", ""),
                         "isActive": not _is_locked(u),
                         "groups": user_groups,
                     }
@@ -158,6 +163,16 @@ def load_tree(with_identity=False) -> Dict:
                     "users": users,
                 }
             )
+        memberships_by_dn, memberships_by_uid = {}, {}
+        for org in orgs:
+            for group in org["groups"]:
+                for dn in group["members"]:
+                    memberships_by_dn.setdefault(dn.casefold(), set()).add(group["dn"])
+                for uid in group["memberUids"]:
+                    memberships_by_uid.setdefault(uid, set()).add(group["dn"])
+        for org in orgs:
+            for user in org["users"]:
+                user["groupDns"] = sorted(memberships_by_dn.get(user["dn"].casefold(), set()) | memberships_by_uid.get(user["uid"], set()))
         return {"domain": BASE_DN, "organizations": orgs}
 
 
@@ -217,16 +232,17 @@ def _rewrite_members(c, old_dn, new_dn):
             raise ValueError(c.result)
 
 
-def _update_container(dn, attribute, name, description):
+def _update_container(dn, attribute, name, description, parent=None):
     with ldap_conn() as c:
         new_dn = dn
-        if name:
-            old_rdn = safe_rdn(dn)[0]
-            new_rdn = f"{attribute}={escape_rdn(name)}"
-            if new_rdn != old_rdn:
-                new_dn = new_rdn + dn[len(old_rdn):]
-                if not c.modify_dn(dn, new_rdn, True):
-                    raise ValueError(c.result)
+        old_rdn = safe_rdn(dn)[0]
+        old_parent = dn[len(old_rdn) + 1:]
+        new_rdn = f"{attribute}={escape_rdn(name)}" if name else old_rdn
+        target_parent = parent or old_parent
+        if new_rdn != old_rdn or target_parent.casefold() != old_parent.casefold():
+            new_dn = new_rdn + "," + target_parent
+            if not c.modify_dn(dn, new_rdn, True, target_parent if target_parent != old_parent else None):
+                raise ValueError(c.result)
         try:
             if new_dn != dn:
                 _rewrite_members(c, dn, new_dn)
@@ -236,7 +252,7 @@ def _update_container(dn, attribute, name, description):
                     raise ValueError(c.result)
         except ValueError:
             if new_dn != dn:
-                if not c.modify_dn(new_dn, old_rdn, True):
+                if not c.modify_dn(new_dn, old_rdn, True, old_parent if target_parent != old_parent else None):
                     raise ValueError(c.result)
                 _rewrite_members(c, new_dn, dn)
             raise
@@ -253,7 +269,7 @@ def delete_organization(dn: str):
             raise ValueError(c.result)
 
 
-def _next_number(attr_name: str, base: str) -> int:
+def _next_number(attr_name: str) -> int:
     with ldap_conn() as c:
         if attr_name == "uidNumber":
             filt = "(&(objectClass=posixAccount)(uidNumber=*))"
@@ -264,7 +280,9 @@ def _next_number(attr_name: str, base: str) -> int:
         else:
             filt = f"({attr_name}=*)"
             attrs = [attr_name]
-        c.search(search_base=base, search_scope=LDAP_SUBTREE, search_filter=filt, attributes=attrs)
+        c.search(search_base=domain_base(), search_scope=LDAP_SUBTREE, search_filter=filt, attributes=attrs)
+        if c.result["result"] != 0:
+            raise LDAPUnavailable()
         mx = 10000
         for e in c.entries:
             try:
@@ -296,7 +314,7 @@ def create_group(org_dn: str, cn: str, description: Optional[str] = None):
         attrs["member"] = [placeholder]
     if GROUP_SCHEMA in ("posixGroup", "both"):
         ocs.append("posixGroup")
-        gid = _next_number("gidNumber", org_dn)
+        gid = _next_number("gidNumber")
         attrs["gidNumber"] = str(gid)
     if desc is not None:
         attrs["description"] = desc
@@ -307,8 +325,8 @@ def create_group(org_dn: str, cn: str, description: Optional[str] = None):
     return gdn
 
 
-def update_group(dn: str, name: Optional[str] = None, description: Optional[str] = None):
-    return _update_container(dn, "cn", name, description)
+def update_group(dn: str, name: Optional[str] = None, description: Optional[str] = None, parent=None):
+    return _update_container(dn, "cn", name, description, parent)
 
 
 def delete_group(dn: str):
@@ -339,29 +357,25 @@ def _group_state(group_dn_str):
 
 def add_membership(user_dn_str: str, group_dn_str: str, uid: Optional[str] = None):
     with ldap_conn() as c:
-        e, ocs, members, member_uids = _group_state(group_dn_str)
-        if "groupofnames" in ocs:
-            ops = {"member": [(ADD, [user_dn_str])]}
-            ok = c.modify(group_dn_str, ops)
-            if not ok:
-                raise ValueError(c.result)
-            if SEED_MEMBER_DN and SEED_MEMBER_DN in (members or []):
-                e2, _, members2, _ = _group_state(group_dn_str)
-                mems = set(members2 or [])
-                if len(mems) >= 2 and SEED_MEMBER_DN in mems:
-                    c.modify(group_dn_str, {"member": [(DELETE, [SEED_MEMBER_DN])]})
-        if "posixgroup" in ocs and uid:
-            ok = c.modify(group_dn_str, {"memberUid": [(ADD, [uid])]})
-            if not ok:
-                raise ValueError(c.result)
+        _, classes, members, member_uids = _group_state(group_dn_str)
+        changes = {}
+        if "groupofnames" in classes and user_dn_str.casefold() not in {dn.casefold() for dn in members}:
+            changes["member"] = [(ADD, [user_dn_str])]
+            if SEED_MEMBER_DN in members:
+                changes["member"].append((DELETE, [SEED_MEMBER_DN]))
+        if "posixgroup" in classes and uid and uid not in member_uids:
+            changes["memberUid"] = [(ADD, [uid])]
+        if changes and not c.modify(group_dn_str, changes):
+            raise ValueError(c.result)
 
 
 def remove_membership(user_dn_str: str, group_dn_str: str, uid: Optional[str] = None):
     with ldap_conn() as c:
         e, ocs, members, member_uids = _group_state(group_dn_str)
         changes = {}
-        if "groupofnames" in ocs and user_dn_str in members:
-            changes["member"] = [(DELETE, [user_dn_str])]
+        matched_dn = next((dn for dn in members if dn.casefold() == user_dn_str.casefold()), None)
+        if "groupofnames" in ocs and matched_dn:
+            changes["member"] = [(DELETE, [matched_dn])]
             if len(members) == 1:
                 placeholder = SEED_MEMBER_DN or domain_base()
                 changes["member"].insert(0, (ADD, [placeholder]))
@@ -376,7 +390,7 @@ def remove_membership(user_dn_str: str, group_dn_str: str, uid: Optional[str] = 
 
 
 def suggest_ids(org_dn_str: str, group_dn_str: Optional[str] = None) -> Dict[str, int]:
-    uid_next = _next_number("uidNumber", org_dn_str)
+    uid_next = _next_number("uidNumber")
     gid_next: Optional[int] = None
     if group_dn_str:
         with ldap_conn() as c:
@@ -400,7 +414,7 @@ def suggest_ids(org_dn_str: str, group_dn_str: Optional[str] = None) -> Dict[str
                     except Exception:
                         pass
     if gid_next is None:
-        gid_next = _next_number("gidNumber", org_dn_str)
+        gid_next = _next_number("gidNumber")
     return {"uidNumber": int(uid_next), "gidNumber": int(gid_next)}
 
 
@@ -413,54 +427,35 @@ def _hash_ssha(password: str) -> str:
 
 
 def create_user(org_dn_str: str, data: Dict, primary_group_dn: Optional[str]) -> str:
-    if not primary_group_dn:
-        raise ValueError("groupDn zorunlu")
     uid = data["uid"]
-    given = data.get("givenName", "")
-    sn = data.get("sn", "")
-    cn = (given + " " + sn).strip() or uid
-    mail = data.get("mail")
-    phone = data.get("phone")
-    userPassword = data.get("userPassword")
-    uidNumber = data.get("uidNumber") or _next_number("uidNumber", org_dn_str)
-    gidNumber = data.get("gidNumber")
-    if gidNumber is None:
-        with ldap_conn() as c:
-            c.search(
-                search_base=primary_group_dn,
-                search_scope=BASE,
-                search_filter="(objectClass=posixGroup)",
-                attributes=["gidNumber"],
-            )
-            if c.entries and c.entries[0]["gidNumber"].value:
-                gidNumber = int(c.entries[0]["gidNumber"].value)
-            else:
-                gidNumber = _next_number("gidNumber", org_dn_str)
-    home = data.get("homeDirectory") or f"/home/{uid}"
-    shell = data.get("loginShell") or "/bin/bash"
-    dn = f"uid={uid},{primary_group_dn}"
-    attrs = {
-        "objectClass": ["top", "inetOrgPerson", "posixAccount", "shadowAccount"],
-        "uid": uid,
-        "cn": cn,
-        "givenName": given,
-        "sn": sn,
-        "uidNumber": str(uidNumber),
-        "gidNumber": str(gidNumber),
-        "homeDirectory": home,
-        "loginShell": shell,
-    }
-    if mail:
-        attrs["mail"] = mail
-    if phone:
-        attrs["telephoneNumber"] = phone
-    if userPassword:
-        attrs["userPassword"] = _hash_ssha(userPassword)
-    with ldap_conn() as c:
-        if not c.add(dn, attributes=attrs):
-            raise ValueError(c.result)
-    add_membership(dn, primary_group_dn, uid=uid)
+    dn = user_dn(uid, primary_group_dn or org_dn_str)
+    values = dict(data)
+    if not values.get("gidNumber") and primary_group_dn:
+        values["gidNumber"] = suggest_ids(org_dn_str, primary_group_dn)["gidNumber"]
+    create_user_at_dn(dn, values, org_dn_str)
+    try:
+        if primary_group_dn:
+            add_membership(dn, primary_group_dn, uid)
+        if data.get("isActive") is False:
+            set_user_active(dn, False)
+    except Exception:
+        delete_user(dn)
+        raise
     return dn
+
+
+def _check_uid_number(number, dn=None):
+    try:
+        value = int(number)
+    except (ValueError, TypeError):
+        raise ValueError("Geçerli bir POSIX kullanıcı numarası girin.") from None
+    with ldap_conn() as c:
+        c.search(domain_base(), f"(&(objectClass=posixAccount)(uidNumber={value}))", LDAP_SUBTREE, attributes=["uid"])
+        if c.result["result"] != 0:
+            raise LDAPUnavailable()
+        if any(not dn or e.entry_dn.casefold() != dn.casefold() for e in c.entries):
+            from .write import DirectoryConflict
+            raise DirectoryConflict("Bu POSIX kullanıcı numarası başka bir hesaba ait.")
 
 
 def create_user_at_dn(dn: str, data: Dict, org_dn_str: Optional[str] = None) -> str:
@@ -470,25 +465,23 @@ def create_user_at_dn(dn: str, data: Dict, org_dn_str: Optional[str] = None) -> 
     given = data.get("givenName", "")
     sn = data.get("sn", "")
     cn = (given + " " + sn).strip() or uid
-    base_dn = ",".join(dn.split(",")[1:])
-    org_base = org_dn_str or base_dn
-    if base_dn.lower().startswith("cn="):
-        org_base = ",".join(base_dn.split(",")[1:])
-    uidNumber = data.get("uidNumber") or _next_number("uidNumber", org_base)
-    gidNumber = data.get("gidNumber") or _next_number("gidNumber", org_base)
+    uidNumber = data.get("uidNumber") or _next_number("uidNumber")
+    _check_uid_number(uidNumber)
+    gidNumber = data.get("gidNumber") or _next_number("gidNumber")
     home = data.get("homeDirectory") or f"/home/{uid}"
     shell = data.get("loginShell") or "/bin/bash"
     attrs = {
         "objectClass": ["top", "inetOrgPerson", "posixAccount", "shadowAccount"],
         "uid": uid,
         "cn": cn,
-        "givenName": given,
-        "sn": sn,
+        "sn": sn or uid,
         "uidNumber": str(uidNumber),
         "gidNumber": str(gidNumber),
         "homeDirectory": home,
         "loginShell": shell,
     }
+    if given:
+        attrs["givenName"] = given
     mail = data.get("mail")
     phone = data.get("phone")
     if mail:
@@ -526,6 +519,7 @@ def update_user(dn: str, data: Dict):
     if user_password:
         changes["userPassword"] = [(REPLACE, [_hash_ssha(user_password)])]
     if data.get("uidNumber") is not None:
+        _check_uid_number(data["uidNumber"], dn)
         put("uidNumber", str(data["uidNumber"]))
     if data.get("gidNumber") is not None:
         put("gidNumber", str(data["gidNumber"]))
@@ -534,10 +528,7 @@ def update_user(dn: str, data: Dict):
     if changes:
         with ldap_conn() as c:
             if not c.modify(dn, changes):
-                if c.result["result"] == 16:
-                    pass
-                else:
-                    raise ValueError(c.result)
+                raise ValueError(c.result)
 
 
 def delete_user(dn: str):
@@ -566,36 +557,20 @@ def delete_user(dn: str):
 
 
 def move_user(user_dn_str: str, to_group_dn: str):
-    current_rdn = user_dn_str.split(",")[0]
-    current_parent_dn = ",".join(user_dn_str.split(",")[1:])
-    new_superior = to_group_dn
-    if current_parent_dn == new_superior:
-        return user_dn_str
-    with ldap_conn() as c:
-        ok = c.modify_dn(user_dn_str, current_rdn, True, new_superior)
-        if not ok:
-            raise ValueError(c.result)
-    new_dn = f"{current_rdn},{new_superior}"
-    try:
-        remove_membership(user_dn_str, current_parent_dn, uid=current_rdn.split("=")[1])
-    except Exception as e:
-        print(f"[WARN] eski grup üyelik silinemedi: {e}")
-    try:
-        add_membership(new_dn, to_group_dn, uid=current_rdn.split("=")[1])
-    except Exception as e:
-        print(f"[WARN] yeni gruba üyelik eklenemedi: {e}")
-    return new_dn
+    from .write import Directory, editing, parent_dn
+
+    with editing() as undo:
+        directory = Directory()
+        entry = directory.require(user_dn_str, "user")
+        group = directory.require(to_group_dn, "group")["dn"]
+        memberships = directory.membership(entry) - {parent_dn(entry["dn"])}
+        memberships.add(group)
+        return directory.edited_user(undo, entry, entry["uid"], parent_dn(group), memberships, {}, preferred_parent=group)
 
 
 def set_user_active(dn: str, active: bool, method: Optional[str] = None):
     method = method or LOCK_METHOD
     with ldap_conn() as c:
-        if method == "ppolicy":
-            if active:
-                c.modify(dn, {"pwdAccountLockedTime": [(DELETE, [])]})
-            else:
-                c.modify(dn, {"pwdAccountLockedTime": [(REPLACE, ["000001010000Z"])]})
-        elif active:
-            c.modify(dn, {"shadowExpire": [(DELETE, [])]})
-        else:
-            c.modify(dn, {"shadowExpire": [(REPLACE, ["1"])]})
+        attribute, locked = ("pwdAccountLockedTime", "000001010000Z") if method == "ppolicy" else ("shadowExpire", "1")
+        if not c.modify(dn, {attribute: [(REPLACE, [] if active else [locked])]}):
+            raise ValueError(c.result)

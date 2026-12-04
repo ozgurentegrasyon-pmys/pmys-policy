@@ -4,6 +4,7 @@ from policy import models as policy_models
 
 class User(models.Model):
     username = models.CharField(max_length=150, unique=True)
+    organization = models.ForeignKey("Organization", related_name="users", on_delete=models.SET_NULL, null=True, blank=True)
     email = models.EmailField(blank=True)
     first_name = models.CharField(max_length=30, blank=True)
     last_name = models.CharField(max_length=30, blank=True)

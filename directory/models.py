@@ -45,3 +45,7 @@ class LdapOrganization(models.Model):
 class DirectoryUserOrigin(models.Model):
     user = models.OneToOneField("user.User", on_delete=models.CASCADE, primary_key=True)
     source = models.CharField(max_length=64)
+    entry_uuid = models.CharField(max_length=64, blank=True, default="")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["source", "entry_uuid"], condition=~models.Q(entry_uuid=""), name="unique_directory_user_identity")]

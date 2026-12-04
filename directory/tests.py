@@ -122,7 +122,7 @@ class LDAPAvailabilityTests(TestCase):
         connection.strategy.add_entry(
             group, {"objectClass": "groupOfNames", "cn": "Example", "member": "cn=admin," + base}
         )
-        with patch("directory.services.ldap_conn", side_effect=lambda: nullcontext(connection)):
+        with patch("directory.services.BASE_DN", base), patch("directory.services.ldap_conn", side_effect=lambda: nullcontext(connection)):
             user = services.create_user(
                 organization, {"uid": "test-user", "givenName": "Test", "sn": "User"}, group
             )

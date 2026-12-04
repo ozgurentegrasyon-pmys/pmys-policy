@@ -16,9 +16,10 @@ class GroupSerializer(serializers.ModelSerializer):
 
 
 class UserSerializer(PolicySelectionMixin, serializers.ModelSerializer):
+    organization_name = serializers.CharField(source="organization.name", read_only=True, default=None)
     groups = GroupSerializer(many=True, read_only=True)
     group_ids = serializers.PrimaryKeyRelatedField(
-        many=True, queryset=Group.objects.all(), source="groups", write_only=True
+        many=True, queryset=Group.objects.all(), source="groups", write_only=True, required=False
     )
 
     class Meta:
