@@ -1,3 +1,4 @@
+from django.db import transaction
 from rest_framework import serializers
 from policy.capabilities import PolicySelectionMixin
 from policy.models import Policy
@@ -24,6 +25,7 @@ class ClientSerializer(PolicySelectionMixin, serializers.ModelSerializer):
             "group_dn",
             "user_dn",
             "users_logged_in",
+            "reported_usernames",
             "description",
             "last_seen",
             "created_at",
@@ -31,7 +33,30 @@ class ClientSerializer(PolicySelectionMixin, serializers.ModelSerializer):
             "policies",
             "policy_ids",
         ]
-        read_only_fields = ["created_at", "pmys_device_id"]
+        read_only_fields = [
+            "uuid",
+            "pmys_device_id",
+            "hostname",
+            "ip_address",
+            "mac_address",
+            "users_logged_in",
+            "created_at",
+            "last_seen",
+            "is_active",
+            "reported_usernames",
+        ]
+
+    def validate(self, attrs):
+        if set(self.initial_data).intersection(self.Meta.read_only_fields):
+            raise serializers.ValidationError(
+                "Cihaz kimliği, envanter ve oturum bilgileri ajan tarafından güncellenir."
+            )
+        return super().validate(attrs)
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        client = Client.objects.select_for_update().get(pk=instance.pk)
+        return super().update(client, validated_data)
 
 
 class ClientLiteSerializer(serializers.ModelSerializer):

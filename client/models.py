@@ -12,6 +12,7 @@ class Client(models.Model):
     group_dn = models.CharField(max_length=512, null=True, blank=True, db_index=True)
     user_dn = models.CharField(max_length=512, null=True, blank=True, db_index=True)
     policies = models.ManyToManyField(Policy, related_name="clients", blank=True)
+    reported_usernames = models.JSONField(null=True, blank=True, editable=False)
     users_logged_in = models.ManyToManyField("user.User", related_name="clients", blank=True)
     description = models.TextField(blank=True)
     last_seen = models.DateTimeField(null=True, blank=True)

@@ -1,7 +1,7 @@
 import json
+from uuid import uuid4
 
 from django.db import connection, transaction
-from django.db.models import Q
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
@@ -53,50 +53,55 @@ def without_secrets(value):
 def heartbeat(request):
     try:
         payload = json.loads(request.body)
-        device_id = str(payload["device_id"])
-        inventory = payload.get("inventory") or {}
-        telemetry = payload.get("telemetry") or {}
+        device_id = payload["device_id"]
+        if not isinstance(device_id, str) or not device_id.strip() or len(device_id) > 128:
+            raise ValueError
+        inventory = payload.get("inventory", {})
+        telemetry = payload.get("telemetry", {})
+        if not isinstance(inventory, dict) or not isinstance(telemetry, dict):
+            raise ValueError
+        fields = {}
+        for field in ("hostname", "ip_address", "mac_address"):
+            if field in inventory:
+                value = inventory[field]
+                if not isinstance(value, str):
+                    raise ValueError
+                fields[field] = value.lower()[:200] if field == "mac_address" else value[:200]
+        names = None
+        if "logged_in_users" in telemetry or "users" in inventory:
+            names = telemetry.get("logged_in_users", inventory.get("users"))
+            if (
+                not isinstance(names, list)
+                or len(names) > 512
+                or any(not isinstance(name, str) or not 1 <= len(name) <= 150 for name in names)
+            ):
+                raise ValueError
+            names = sorted(set(names))
     except (ValueError, KeyError, TypeError):
         return JsonResponse({"detail": "device_id and valid JSON required"}, status=400)
     with transaction.atomic():
-        mac_address = inventory.get("mac_address", "").lower()[:200]
-        client = Client.objects.select_for_update().filter(pmys_device_id=device_id).first()
-        created = False
-        if client is None:
-            identity = Q(uuid=device_id)
-            if mac_address:
-                identity |= Q(mac_address__iexact=mac_address)
-            candidates = list(
-                Client.objects.select_for_update()
-                .filter(identity)
-                .filter(Q(pmys_device_id__isnull=True) | Q(pmys_device_id=""))[:2]
-            )
-            if len(candidates) == 1:
-                client = candidates[0]
-                client.pmys_device_id = device_id
-            else:
-                client, created = Client.objects.get_or_create(
-                    pmys_device_id=device_id, defaults={"uuid": device_id}
-                )
-        client.hostname = inventory.get("hostname", "")[:200]
-        client.ip_address = inventory.get("ip_address", "")[:200]
-        client.mac_address = mac_address
+
+        def local_uuid():
+            return str(uuid4()) if Client.objects.filter(uuid=device_id).exists() else device_id
+
+        client, created = Client.objects.select_for_update().get_or_create(
+            pmys_device_id=device_id, defaults={"uuid": local_uuid}
+        )
+        for field, value in fields.items():
+            setattr(client, field, value)
         client.last_seen = timezone.now()
         client.is_active = True
+        previous = client.reported_usernames
+        if names is not None:
+            client.reported_usernames = names
         client.save()
-        usernames = telemetry.get("logged_in_users", [])
-        users = []
-        for username in sorted(set(name for name in usernames if isinstance(name, str) and name)):
-            user, _ = User.objects.get_or_create(username=username[:150])
-            users.append(user)
-        previous = set(client.users_logged_in.values_list("username", flat=True))
-        current = {user.username for user in users}
-        client.users_logged_in.set(users)
-        if created or previous != current:
+        if names is not None:
+            client.users_logged_in.set(User.objects.filter(username__in=names))
+        if created or (names is not None and names != (previous or [])):
             ClientLog.objects.create(
                 client=client,
                 action="register" if created else "login",
-                details={"users": sorted(current), "previous_users": sorted(previous)},
+                details={"users": names or [], "previous_users": previous or []},
             )
         sync_policies(client)
     return JsonResponse({"ok": True, "client_id": client.pk})

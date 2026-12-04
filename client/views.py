@@ -5,8 +5,11 @@ from django.db.models import Q
 
 
 class ClientViewSet(viewsets.ModelViewSet):
-    queryset = Client.objects.all().order_by("hostname")
+    queryset = Client.objects.prefetch_related("users_logged_in", "policies__policy_type").order_by(
+        "hostname", "pk"
+    )
     serializer_class = ClientSerializer
+    http_method_names = ["get", "put", "patch", "head", "options"]
 
 
 class ClientLogViewSet(viewsets.ReadOnlyModelViewSet):

@@ -48,6 +48,61 @@ class PolicyIntegrationTests(TestCase):
         )
         self.assertEqual(self.client.get("/policy/policies/", **self.headers).status_code, 200)
 
+    def test_local_session_names_do_not_register_directory_users(self):
+        person = User.objects.create(username="member")
+        known = User.objects.create(username="disabled", is_active=False)
+        url = "/internal/agent/heartbeat"
+        data = {
+            "device_id": "device-1",
+            "inventory": {"users": ["root", "disabled", "member", "member"]},
+        }
+        self.assertEqual(self.post(url, data).status_code, 200)
+        self.device.refresh_from_db()
+        self.assertEqual(self.device.reported_usernames, ["disabled", "member", "root"])
+        self.assertEqual(set(self.device.users_logged_in.all()), {person, known})
+        self.assertEqual(User.objects.count(), 2)
+        self.assertEqual(
+            self.post(url, {"device_id": "device-1", "telemetry": {}}).status_code, 200
+        )
+        self.assertEqual(set(self.device.users_logged_in.all()), {person, known})
+        for names in ("member", None, [None], ["m" * 151], ["member"] * 513):
+            self.assertEqual(
+                self.post(
+                    url,
+                    {"device_id": "device-1", "telemetry": {"logged_in_users": names}},
+                ).status_code,
+                400,
+            )
+        self.assertEqual(set(self.device.users_logged_in.all()), {person, known})
+        data["telemetry"] = {"logged_in_users": []}
+        self.assertEqual(self.post(url, data).status_code, 200)
+        self.device.refresh_from_db()
+        self.assertEqual(self.device.reported_usernames, [])
+        self.assertFalse(self.device.users_logged_in.exists())
+        self.assertEqual(User.objects.count(), 2)
+
+    def test_directory_rename_does_not_retarget_a_previous_session(self):
+        from integration.tasks import desired_policies
+
+        person = User.objects.create(username="member")
+        person.policies.add(Policy.objects.first())
+        url = "/internal/agent/heartbeat"
+        data = {"device_id": "device-1", "telemetry": {"logged_in_users": ["member"]}}
+        self.assertEqual(self.post(url, data).status_code, 200)
+        self.device.refresh_from_db()
+        self.assertEqual(
+            desired_policies(self.device)["policies"]["user"][0]["username"], "member"
+        )
+        person.username = "new-name"
+        person.save()
+        self.assertEqual(desired_policies(self.device)["policies"]["user"], [])
+        self.assertEqual(self.post(url, data).status_code, 200)
+        self.assertFalse(self.device.users_logged_in.exists())
+        data["telemetry"]["logged_in_users"] = ["new-name"]
+        self.assertEqual(self.post(url, data).status_code, 200)
+        self.device.refresh_from_db()
+        self.assertEqual(desired_policies(self.device)["policies"]["user"][0]["username"], "new-name")
+
     def test_initial_seed_is_idempotent_and_complete(self):
         self.assertEqual(PolicyType.objects.count(), 128)
         self.assertEqual(Policy.objects.count(), 158)
@@ -80,6 +135,7 @@ class PolicyIntegrationTests(TestCase):
         self.assertEqual(self.post("/internal/summary", {}).status_code, 405)
 
     def test_heartbeat_upserts_identity_without_automatic_policy_task(self):
+        User.objects.create(username="alice")
         data = {
             "device_id": "device-1",
             "inventory": {"hostname": "renamed", "mac_address": "AA:BB:CC:DD:EE:FF"},
@@ -94,7 +150,52 @@ class PolicyIntegrationTests(TestCase):
         self.assertEqual(self.device.users_logged_in.get().username, "alice")
         self.assertFalse(AgentTask.objects.exists())
 
-    def test_enrollment_maps_existing_client_without_losing_policy_assignments(self):
+    def test_device_with_colliding_legacy_uuid_keeps_its_own_history(self):
+        legacy = Client.objects.create(
+            uuid="central-identifier", hostname="ortak", mac_address="aa:bb:cc:dd:ee:11"
+        )
+        legacy.policies.add(Policy.objects.first())
+        data = {
+            "device_id": "central-identifier",
+            "inventory": {"hostname": "ortak", "mac_address": legacy.mac_address},
+        }
+        self.assertEqual(self.post("/internal/agent/heartbeat", data).status_code, 200)
+        active = Client.objects.get(pmys_device_id=data["device_id"])
+        self.assertNotEqual(active.uuid, legacy.uuid)
+        self.assertFalse(active.policies.exists())
+        data["inventory"]["hostname"] = "yenilenen"
+        self.assertEqual(self.post("/internal/agent/heartbeat", data).status_code, 200)
+        self.assertEqual(Client.objects.get(pmys_device_id=data["device_id"]).pk, active.pk)
+        data["device_id"] = "second-identifier"
+        self.assertEqual(self.post("/internal/agent/heartbeat", data).status_code, 200)
+        self.assertEqual(Client.objects.filter(hostname="yenilenen").count(), 2)
+        self.assertIsNone(Client.objects.get(pk=legacy.pk).pmys_device_id)
+        self.assertFalse(AgentTask.objects.exists())
+
+    def test_module_can_edit_its_assignment_but_not_identity_or_agent_sessions(self):
+        path = f"/client/clients/{self.device.pk}/"
+        for field, value in (
+            ("pmys_device_id", "other-id"),
+            ("users_logged_in", []),
+            ("uuid", "other-id"),
+        ):
+            with self.subTest(field=field):
+                self.assertEqual(
+                    self.client.patch(
+                        path, {field: value}, content_type="application/json", **self.headers
+                    ).status_code,
+                    400,
+                )
+        self.assertEqual(self.client.delete(path, **self.headers).status_code, 405)
+        self.assertEqual(self.post("/client/clients/", {"uuid": "manual"}).status_code, 405)
+        policy = Policy.objects.filter(policy_type__name="apply_auto_lock_screen").first()
+        response = self.client.patch(
+            path, {"policy_ids": [policy.pk]}, content_type="application/json", **self.headers
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.device.policies.count(), 1)
+
+    def test_existing_mac_does_not_transfer_legacy_policy_assignments(self):
         legacy = Client.objects.create(uuid="legacy-client-uuid", mac_address="AA:BB:CC:DD:EE:11")
         legacy.policies.add(Policy.objects.first())
         response = self.post(
@@ -107,10 +208,12 @@ class PolicyIntegrationTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         legacy.refresh_from_db()
-        self.assertEqual(legacy.pmys_device_id, "new-central-id")
+        self.assertIsNone(legacy.pmys_device_id)
         self.assertEqual(legacy.uuid, "legacy-client-uuid")
         self.assertEqual(legacy.policies.count(), 1)
-        self.assertEqual(Client.objects.count(), 2)
+        enrolled = Client.objects.get(pmys_device_id="new-central-id")
+        self.assertFalse(enrolled.policies.exists())
+        self.assertEqual(Client.objects.count(), 3)
 
     @patch("integration.tasks.requests.post")
     def test_policy_assignment_targets_central_uuid_and_deduplicates(self, post):

@@ -84,7 +84,10 @@ def dispatch(task_id):
 
 def desired_policies(client):
     user_policies = []
-    for user in with_target_policies(client.users_logged_in.filter(is_active=True).order_by("pk")):
+    sessions = client.users_logged_in.filter(is_active=True)
+    if client.reported_usernames is not None:
+        sessions = sessions.filter(username__in=client.reported_usernames)
+    for user in with_target_policies(sessions.order_by("pk")):
         for policy in effective_policies(user):
             if policy.policy_type.name not in SUPPORTED:
                 continue
