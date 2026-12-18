@@ -94,6 +94,7 @@ def load_tree(with_identity=False) -> Dict:
                         "dn": g_dn,
                         **({"entryUUID": str(_attr(g, "entryUUID", "") or "")} if with_identity else {}),
                         "name": g_name,
+                        "gidNumber": _attr(g, "gidNumber"),
                         "description": g_desc,
                         "members": members,
                         "memberUids": member_uids,
@@ -185,7 +186,7 @@ def _is_locked(user_entry) -> bool:
         pass
     try:
         shadow = user_entry["shadowExpire"].value
-        if shadow and int(shadow) <= 1:
+        if shadow is not None and int(shadow) in (0, 1):
             return True
     except Exception:
         pass

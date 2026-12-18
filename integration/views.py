@@ -10,6 +10,7 @@ from client.models import Client, ClientLog
 from laps.services import accept_secret_result
 from policy.models import Policy, PolicyLog
 from user.models import User
+from utils.logs import without_secrets
 
 from .models import AgentTask
 from .tasks import sync_policies
@@ -35,18 +36,6 @@ def summary(request):
             "policies": Policy.objects.count(),
         }
     )
-
-
-def without_secrets(value):
-    if isinstance(value, dict):
-        return {
-            key: without_secrets(item)
-            for key, item in value.items()
-            if not any(word in key.lower() for word in ("password", "secret", "token"))
-        }
-    if isinstance(value, list):
-        return [without_secrets(item) for item in value]
-    return value
 
 
 @require_POST
@@ -100,11 +89,42 @@ def heartbeat(request):
         if created or (names is not None and names != (previous or [])):
             ClientLog.objects.create(
                 client=client,
-                action="register" if created else "login",
+                action="register" if created else ("login" if names else "logout"),
                 details={"users": names or [], "previous_users": previous or []},
             )
         sync_policies(client)
     return JsonResponse({"ok": True, "client_id": client.pk})
+
+
+def policy_results(task, task_id, entries, success, error):
+    groups = task.payload.get("policies")
+    wanted = set()
+    if isinstance(groups, dict):
+        for source in ("user", "client"):
+            for item in groups.get(source, []):
+                wanted.add((source, item.get("id"), item.get("username"), item.get("policy_type__name")))
+    ids = {row["policy_id"] for row in entries if type(row.get("policy_id")) is int and 0 < row["policy_id"] < 2**63}
+    names = dict(Policy.objects.filter(pk__in=ids).values_list("pk", "name"))
+    result_rows = []
+    device = {"client_uuid": task.client.uuid, "hostname": task.client.hostname, "task_id": task_id}
+    for entry in entries:
+        source = entry.get("source") or ("user" if entry.get("username") else "client")
+        key = (source, entry.get("policy_id"), entry.get("username"), entry.get("policy_type"))
+        reverting = isinstance(groups, dict) and key[1] is not None and key not in wanted
+        if reverting:
+            action = "policy_reverted" if entry["success"] else "policy_revert_failed"
+        else:
+            action = "policy_applied" if entry["success"] else "policy_failed"
+        details = {**without_secrets(entry), **device, "source": source}
+        if entry.get("policy_id") in names:
+            details["policy_name"] = names[entry["policy_id"]]
+        result_rows.append(PolicyLog(action=action, details=details))
+    if not success and (not entries or all(entry["success"] for entry in entries)):
+        result_rows.append(PolicyLog(
+            action="policy_failed",
+            details={**device, "source": "client", "message": error or "Ajan görevi tamamlayamadı."},
+        ))
+    PolicyLog.objects.bulk_create(result_rows)
 
 
 @require_POST
@@ -113,9 +133,13 @@ def result(request):
         payload = json.loads(request.body)
         device_id = str(payload["device_id"])
         task_id = str(payload["task_id"])
-        data = payload.get("result") or {}
-        if not isinstance(data, dict):
-            raise ValueError("result must be an object")
+        data = payload.get("result")
+        if data is None:
+            data = {}
+        if not isinstance(data, dict) or not isinstance(payload.get("success"), bool):
+            raise ValueError("Invalid result")
+        if not isinstance(payload.get("error") or "", str):
+            raise ValueError("Invalid error")
     except (ValueError, KeyError, TypeError):
         return JsonResponse({"detail": "Invalid task result"}, status=400)
     with transaction.atomic():
@@ -145,24 +169,18 @@ def result(request):
             success = accept_secret_result(task, data, success, payload.get("error") or "")
         if task.action == "apply_policies":
             entries = data.get("results", [])
-            for entry in entries:
-                PolicyLog.objects.create(
-                    action="policy_applied" if entry.get("success") else "policy_failed",
-                    details={
-                        **without_secrets(entry),
-                        "client_uuid": task.client.uuid,
-                        "task_id": task_id,
-                    },
-                )
-            if not entries and not success:
-                PolicyLog.objects.create(
-                    action="policy_failed",
-                    details={
-                        "client_uuid": task.client.uuid,
-                        "task_id": task_id,
-                        "message": payload.get("error") or "Task failed",
-                    },
-                )
+            if not isinstance(entries, list) or any(
+                not isinstance(entry, dict)
+                or type(entry.get("success")) is not bool
+                or entry.get("source") not in (None, "client", "user")
+                or (entry.get("policy_id") is not None and type(entry["policy_id"]) is not int)
+                or any(entry.get(key) is not None and not isinstance(entry[key], str)
+                       for key in ("username", "policy_type", "message"))
+                for entry in entries
+            ):
+                return JsonResponse({"detail": "Geçersiz politika sonucu."}, status=400)
+            success = success and all(entry["success"] for entry in entries)
+            policy_results(task, task_id, entries, success, payload.get("error"))
         task.status = "completed" if success else "failed"
         task.completed_at = timezone.now()
         task.error = (payload.get("error") or "")[:500]

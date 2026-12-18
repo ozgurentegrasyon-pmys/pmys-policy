@@ -1,27 +1,30 @@
 from rest_framework import serializers
 
+from .files import dn_parts
+
 
 class ImportUserSerializer(serializers.Serializer):
-    uid = serializers.CharField()
+    uid = serializers.CharField(max_length=150)
     dn = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     targetDn = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     primaryGroup = serializers.CharField(required=False, allow_blank=True)
+    groupDns = serializers.ListField(child=serializers.CharField(), required=False)
     groups = serializers.ListField(child=serializers.CharField(), required=False)
-    givenName = serializers.CharField(required=False, allow_blank=True)
-    sn = serializers.CharField(required=False, allow_blank=True)
-    mail = serializers.CharField(required=False, allow_blank=True)
+    givenName = serializers.CharField(required=False, allow_blank=True, max_length=30)
+    sn = serializers.CharField(required=False, allow_blank=True, max_length=30)
+    mail = serializers.CharField(required=False, allow_blank=True, max_length=254)
     phone = serializers.CharField(required=False, allow_blank=True)
-    userPassword = serializers.CharField(required=False, allow_blank=True)
-    uidNumber = serializers.IntegerField(required=False)
-    gidNumber = serializers.IntegerField(required=False)
+    userPassword = serializers.CharField(required=False, allow_blank=True, allow_null=True, trim_whitespace=False)
+    uidNumber = serializers.IntegerField(required=False, min_value=1, max_value=2147483647, allow_null=True)
+    gidNumber = serializers.IntegerField(required=False, min_value=1, max_value=2147483647, allow_null=True)
     homeDirectory = serializers.CharField(required=False, allow_blank=True)
     loginShell = serializers.CharField(required=False, allow_blank=True)
-    isActive = serializers.BooleanField(required=False, default=True)
+    isActive = serializers.BooleanField(required=False)
 
 
 class ImportGroupSerializer(serializers.Serializer):
-    cn = serializers.CharField(required=False)
-    name = serializers.CharField(required=False)
+    cn = serializers.CharField(required=False, max_length=150)
+    name = serializers.CharField(required=False, max_length=150)
     dn = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     description = serializers.CharField(required=False, allow_blank=True)
     members = serializers.ListField(child=serializers.CharField(), required=False)
@@ -33,21 +36,21 @@ class ImportGroupSerializer(serializers.Serializer):
             if data.get("name"):
                 data["cn"] = data["name"]
             elif isinstance(dn, str) and dn.lower().startswith("cn="):
-                data["cn"] = dn.split(",", 1)[0].split("=", 1)[1]
+                data["cn"] = dn_parts(dn)[0][1]
             else:
                 raise serializers.ValidationError("cn/name/dn alanlarından en az biri gerekli")
         return data
 
 
 class ImportOrganizationSerializer(serializers.Serializer):
-    name = serializers.CharField()
+    name = serializers.CharField(max_length=255)
     description = serializers.CharField(required=False, allow_blank=True)
     groups = ImportGroupSerializer(many=True, required=False)
     users = ImportUserSerializer(many=True, required=False)
 
 
 class ImportPayloadSerializer(serializers.Serializer):
-    organizations = ImportOrganizationSerializer(many=True)
+    organizations = ImportOrganizationSerializer(many=True, allow_empty=False)
 
 
 class ImportOptionsSerializer(serializers.Serializer):
@@ -58,7 +61,7 @@ class ImportOptionsSerializer(serializers.Serializer):
 
 
 class ValidateRequestSerializer(serializers.Serializer):
-    payload = ImportPayloadSerializer(required=False)
+    payload = serializers.JSONField(required=False)
     jobId = serializers.CharField(required=False)
     options = ImportOptionsSerializer(required=False)
 

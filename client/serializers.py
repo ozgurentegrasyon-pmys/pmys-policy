@@ -1,12 +1,17 @@
+from utils.logs import without_secrets
 from django.db import transaction
 from rest_framework import serializers
 from policy.capabilities import PolicySelectionMixin
 from policy.models import Policy
+from policy.parameters import AssignmentConflict
 from policy.serializers import PolicySerializer
 from .models import Client, ClientLog
 
 
 class ClientSerializer(PolicySelectionMixin, serializers.ModelSerializer):
+    expected_policy_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), required=False, write_only=True
+    )
     policies = PolicySerializer(many=True, read_only=True)
     policy_ids = serializers.PrimaryKeyRelatedField(
         many=True, queryset=Policy.objects.all(), source="policies", write_only=True, required=False
@@ -32,6 +37,7 @@ class ClientSerializer(PolicySelectionMixin, serializers.ModelSerializer):
             "is_active",
             "policies",
             "policy_ids",
+            "expected_policy_ids",
         ]
         read_only_fields = [
             "uuid",
@@ -56,6 +62,9 @@ class ClientSerializer(PolicySelectionMixin, serializers.ModelSerializer):
     @transaction.atomic
     def update(self, instance, validated_data):
         client = Client.objects.select_for_update().get(pk=instance.pk)
+        expected = validated_data.pop("expected_policy_ids", None)
+        if expected is not None and set(client.policies.values_list("pk", flat=True)) != set(expected):
+            raise AssignmentConflict()
         return super().update(client, validated_data)
 
 
@@ -66,6 +75,11 @@ class ClientLiteSerializer(serializers.ModelSerializer):
 
 
 class ClientLogSerializer(serializers.ModelSerializer):
+    details = serializers.SerializerMethodField()
+
+    def get_details(self, row):
+        return without_secrets(row.details)
+
     client_uuid = serializers.CharField(source="client.uuid", read_only=True)
     client_hostname = serializers.CharField(source="client.hostname", read_only=True)
 

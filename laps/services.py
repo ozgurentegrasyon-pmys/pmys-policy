@@ -23,6 +23,8 @@ class RotationTarget:
     request_account: str | None
     account: str | None
     secret: LapsSecret | None
+    source: str | None
+    override: str
 
     @property
     def policy_id(self):
@@ -53,7 +55,9 @@ def rotation_targets(clients):
         .order_by("-id")
     ):
         assignments.setdefault((item.target_type, item.target_id), item)
-    default_policy = LapsPolicy.objects.filter(disabled=False).order_by("-id").first()
+    default_policy = (
+        LapsPolicy.objects.filter(disabled=False, is_default=True).order_by("-id").first()
+    )
     secrets = defaultdict(dict)
     for secret in (
         LapsSecret.objects.filter(client__in=clients)
@@ -88,7 +92,11 @@ def rotation_targets(clients):
             request_account = account = "Administrator"
         else:
             secret = request_account = account = None
-        targets[client.pk] = RotationTarget(policy, request_account, account, secret)
+        source = assignment.target_type if assignment else ("default" if policy else None)
+        override = assignment.account_name_override if assignment else ""
+        targets[client.pk] = RotationTarget(
+            policy, request_account, account, secret, source, override
+        )
     return targets
 
 
@@ -104,6 +112,9 @@ ROTATION_ERRORS = {
     "Kilitli veya parolasız bir hesap için parola döndürülemez.": "Hedef hesabın parolası kilitli veya hesapta parola yok.",
     "Hesap yeniden adlandırma desteklenmiyor.": "Ajan, hesabın yeniden adlandırılmasını desteklemiyor.",
     "Unsupported post-auth action": "Ajan, politikada seçilen yenileme sonrası işlemi desteklemiyor.",
+    "Invalid local account name": "Yerel hesap adı geçersiz.",
+    "Geçersiz hesap adı.": "Yerel hesap adı geçersiz.",
+    "Password length must be between 8 and 128": "Politikadaki parola uzunluğu 8 ile 128 arasında olmalıdır.",
     "Password length must be between 16 and 128": "Politikadaki parola uzunluğu 16 ile 128 arasında olmalıdır.",
 }
 
@@ -166,7 +177,7 @@ def populate_rotation_status(clients):
 
 
 @transaction.atomic
-def rotate_now(client_id, by=""):
+def rotate_now(client_id, by="", *, bulk=False):
     client = Client.objects.select_for_update().get(pk=client_id)
     target = rotation_targets([client])[client.pk]
     policy, account = target.policy, target.request_account
@@ -212,7 +223,13 @@ def rotate_now(client_id, by=""):
         },
     }
     task = enqueue(client, "set_local_admin_password", payload)
-    LapsAccessLog.objects.create(client=client, action="rotate", requested_by=by, result="pending")
+    LapsAccessLog.objects.create(
+        client=client,
+        account_snapshot=target.account,
+        action="bulk_rotate" if bulk else "rotate",
+        requested_by=by,
+        result="pending",
+    )
     return task
 
 
@@ -232,6 +249,7 @@ def accept_secret_result(task, report, success, error=""):
         LapsAccessLog.objects.create(
             client=client,
             action="error",
+            account_snapshot=account,
             requested_by=task.payload.get("requested_by", ""),
             result="agent-failed",
         )
@@ -270,6 +288,8 @@ def accept_secret_result(task, report, success, error=""):
     LapsAccessLog.objects.create(
         client=client,
         secret=secret,
+        account_snapshot=secret.account_name,
+        secret_version=secret.version,
         action="report",
         requested_by=task.payload.get("requested_by", ""),
         result="ok",
@@ -278,11 +298,19 @@ def accept_secret_result(task, report, success, error=""):
 
 
 def _get_client_by_key(key):
-    if str(key).isdigit():
+    if type(key) not in (int, str) or not str(key).strip() or len(str(key)) > 200:
+        raise ValueError("Geçerli bir istemci seçin.")
+    key = str(key).strip()
+    if key.isascii() and key.isdigit() and len(key) <= 19 and int(key) < 2**63:
         client = Client.objects.filter(pk=int(key)).first()
         if client:
             return client
-    client = Client.objects.filter(uuid=key).first() or Client.objects.filter(hostname=key).first()
+    client = Client.objects.filter(uuid=key).first()
+    if client is None:
+        matches = list(Client.objects.filter(hostname=key)[:2])
+        if len(matches) > 1:
+            raise ValueError("Bu adla birden fazla istemci var. İstemci kimliğini kullanın.")
+        client = matches[0] if matches else None
     if client is None:
         raise ValueError("İstemci bulunamadı.")
     return client
@@ -304,9 +332,19 @@ def get_secret_for_client(client_id, context=None):
         raise ValueError(
             "Ajan tarafından onaylanmış parola yok. Döndürme işlemini başlatıp ajan sonucunu bekleyin."
         )
+    from cryptography.fernet import InvalidToken
+
+    try:
+        password = dec(secret.password_encrypted)
+    except (InvalidToken, ValueError, RuntimeError) as exc:
+        raise ValueError(
+            "Parola çözülemedi. Sunucudaki şifreleme ayarlarını kontrol edin."
+        ) from exc
     LapsAccessLog.objects.create(
         client=client,
         secret=secret,
+        account_snapshot=secret.account_name,
+        secret_version=secret.version,
         action="view",
         requested_by=context.get("actor", ""),
         reason=context.get("reason", ""),
@@ -319,7 +357,7 @@ def get_secret_for_client(client_id, context=None):
         "client_id": client.pk,
         "client_uuid": client.uuid,
         "account": account,
-        "password": dec(secret.password_encrypted),
+        "password": password,
         "version": secret.version,
         "last_rotated_at": secret.last_rotated_at,
         "expires_at": secret.expires_at,
@@ -349,7 +387,8 @@ def bulk_rotate_by_keys(keys, by=""):
     errors = []
     for key in keys:
         try:
-            rotate_now_for_machine_key(key, by)
+            device = _get_client_by_key(key)
+            rotate_now(device.pk, by, bulk=True)
         except (ValueError, Client.DoesNotExist) as error:
             errors.append({"key": key, "error": str(error)})
     return not errors, errors

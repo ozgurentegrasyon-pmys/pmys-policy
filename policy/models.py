@@ -30,14 +30,16 @@ class PolicyAssignment(models.Model):
     target_id = models.BigIntegerField(null=True)
     target_name = models.CharField(max_length=255, blank=True)
     action = models.CharField(max_length=32, default="policy_assigned")
-    policy = models.ForeignKey(Policy, related_name="assignments", on_delete=models.CASCADE)
+    policy_name = models.CharField(max_length=255, blank=True)
+    policy_type_name = models.CharField(max_length=100, blank=True)
+    policy = models.ForeignKey(Policy, related_name="assignments", on_delete=models.SET_NULL, null=True, blank=True)
     assigned_to = models.ForeignKey(
-        "user.User", related_name="policy_assignments", on_delete=models.CASCADE, blank=True, null=True
+        "user.User", related_name="policy_assignments", on_delete=models.SET_NULL, blank=True, null=True
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"{self.policy.name} · {self.target_name or self.assigned_to} · {self.created_at}"
+        return f"{self.policy_name or self.policy} · {self.target_name or self.assigned_to} · {self.created_at}"
 
 
 class PolicyLog(models.Model):

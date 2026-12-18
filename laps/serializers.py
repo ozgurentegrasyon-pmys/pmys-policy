@@ -1,19 +1,91 @@
+import re
+
+from django.db import transaction
 from rest_framework import serializers
 from client.models import Client
 from .models import LapsPolicy, LapsAssignment, LapsAccessLog
 
 
+def validate_account(value):
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]{0,31}", value):
+        raise serializers.ValidationError("Geçerli bir yerel hesap adı girin.")
+    return value
+
+
 class LapsPolicySerializer(serializers.ModelSerializer):
+    length = serializers.IntegerField(required=False, min_value=16, max_value=128)
+    rotation_days = serializers.IntegerField(required=False, min_value=0, max_value=3650)
+    view_ttl_seconds = serializers.IntegerField(required=False, min_value=1, max_value=300)
+    readers = serializers.ListField(
+        child=serializers.CharField(max_length=120, allow_blank=False),
+        required=False,
+        allow_empty=True,
+    )
+
+    def validate(self, values):
+        def option(name):
+            if name in values:
+                return values[name]
+            if self.instance:
+                return getattr(self.instance, name)
+            return LapsPolicy._meta.get_field(name).get_default()
+
+        validate_account(option("account_name"))
+        if not any(option("use_" + name) for name in ("upper", "lower", "digits", "symbols")):
+            raise serializers.ValidationError("En az bir karakter türü seçin.")
+        if option("rename_admin") or option("post_auth_action") != "none":
+            raise serializers.ValidationError(
+                "Bu ajan hesap adını değiştirmeyi veya ek bir işlem başlatmayı desteklemiyor."
+            )
+        if option("backup_directory") != "db" or option("allow_plaintext_backup"):
+            raise serializers.ValidationError("Parolalar yalnızca sunucuda şifreli saklanabilir.")
+        if option("rotate_on_unlock") or option("post_auth_action") == "reset":
+            raise serializers.ValidationError(
+                "Bu yenileme tetikleyicisi ajan tarafından desteklenmiyor."
+            )
+        if "readers" in values:
+            values["readers"] = list(dict.fromkeys(values["readers"]))
+        if not self.instance:
+            values.setdefault("is_default", False)
+        if option("is_default") and option("disabled"):
+            values["is_default"] = False
+        return values
+
+    @transaction.atomic
+    def save(self, **kwargs):
+        if self.validated_data.get("is_default"):
+            LapsPolicy.objects.filter(is_default=True).update(is_default=False)
+        return super().save(**kwargs)
+
     class Meta:
         model = LapsPolicy
         fields = "__all__"
 
 
 class LapsAssignmentSerializer(serializers.ModelSerializer):
+    policy_name = serializers.CharField(source="policy.name", read_only=True)
+    policy_disabled = serializers.BooleanField(source="policy.disabled", read_only=True)
+    account_name_override = serializers.CharField(max_length=120, allow_blank=True, default="")
+
+    def validate(self, values):
+        if values["policy"].disabled:
+            raise serializers.ValidationError("Devre dışı bir politika atanamaz.")
+        if values["account_name_override"]:
+            validate_account(values["account_name_override"])
+        if (
+            values["target_type"] == "client"
+            and not Client.objects.filter(uuid=values["target_id"]).exists()
+        ):
+            raise serializers.ValidationError("İstemci bulunamadı.")
+        return values
+
     class Meta:
+        validators = []
         model = LapsAssignment
         fields = [
             "id",
+            "policy_name",
+            "policy_disabled",
             "target_type",
             "target_id",
             "policy",
@@ -86,7 +158,6 @@ class LapsAccessLogSerializer(serializers.ModelSerializer):
     client_uuid = serializers.CharField(source="client.uuid", read_only=True)
     client_hostname = serializers.CharField(source="client.hostname", read_only=True)
     account_name = serializers.SerializerMethodField()
-    secret_version = serializers.SerializerMethodField()
 
     class Meta:
         model = LapsAccessLog
@@ -108,7 +179,4 @@ class LapsAccessLogSerializer(serializers.ModelSerializer):
         ]
 
     def get_account_name(self, obj):
-        return getattr(getattr(obj, "secret", None), "account_name", "")
-
-    def get_secret_version(self, obj):
-        return getattr(getattr(obj, "secret", None), "version", None)
+        return obj.account_snapshot or getattr(obj.secret, "account_name", "")

@@ -2,9 +2,11 @@ from django.db import transaction
 from django.db.models import Q
 from django.db.models.signals import m2m_changed, post_save, pre_delete
 from django.dispatch import receiver
+from rest_framework.exceptions import ValidationError
 
 from client.models import Client, ClientLog
-from policy.models import Policy
+from policy.models import Policy, PolicyAssignment
+from policy.parameters import assignment_warning
 from user.models import Group, Organization, User
 
 from .tasks import sync_policies
@@ -32,6 +34,20 @@ def organization_clients(ids):
 
 
 @receiver(m2m_changed, sender=Client.policies.through)
+@receiver(m2m_changed, sender=User.policies.through)
+@receiver(m2m_changed, sender=Policy.target_groups.through)
+@receiver(m2m_changed, sender=Policy.target_organizations.through)
+def check_assignment(sender, instance, action, pk_set, **kwargs):
+    if action != "pre_add" or not pk_set:
+        return
+    ids = [instance.pk] if isinstance(instance, Policy) else pk_set
+    for policy in Policy.objects.filter(pk__in=ids).only("name", "parameters"):
+        warning = assignment_warning(policy.parameters)
+        if warning:
+            raise ValidationError({"detail": f"{policy.name} · {warning}"})
+
+
+@receiver(m2m_changed, sender=Client.policies.through)
 def client_policies_changed(sender, instance, action, reverse, pk_set, **kwargs):
     if reverse or action not in {"post_add", "post_remove", "post_clear"}:
         return
@@ -55,6 +71,37 @@ def client_policies_changed(sender, instance, action, reverse, pk_set, **kwargs)
             details={"message": "Tüm istemci politikaları kaldırıldı."},
         )
     refresh_clients(Client.objects.filter(pk=instance.pk))
+
+
+
+@receiver(m2m_changed, sender=User.policies.through)
+@receiver(m2m_changed, sender=Policy.target_groups.through)
+@receiver(m2m_changed, sender=Policy.target_organizations.through)
+def record_assignment(sender, instance, action, reverse, pk_set, **kwargs):
+    if action not in {"post_add", "pre_remove", "pre_clear"}:
+        return
+    scope, target_model, relation = {
+        User.policies.through: ("users", User, "users"),
+        Policy.target_groups.through: ("groups", Group, "target_groups"),
+        Policy.target_organizations.through: ("organizations", Organization, "target_organizations"),
+    }[sender]
+    by_policy = isinstance(instance, Policy)
+    related = getattr(instance, relation) if by_policy else instance.policies
+    rows = related.all()
+    if pk_set is not None:
+        rows = rows.filter(pk__in=pk_set)
+    if not by_policy:
+        rows = rows.select_related("policy_type")
+    changes = []
+    for record in rows.order_by("pk"):
+        policy, target = (instance, record) if by_policy else (record, instance)
+        changes.append(PolicyAssignment(
+            policy=policy, policy_name=policy.name, policy_type_name=policy.policy_type.name,
+            assigned_to=target if target_model is User else None,
+            scope=scope, target_id=target.pk, target_name=str(target),
+            action="policy_assigned" if action == "post_add" else "policy_removed",
+        ))
+    PolicyAssignment.objects.bulk_create(changes)
 
 
 @receiver(m2m_changed, sender=User.policies.through)

@@ -5,6 +5,7 @@ import uuid as _uuid
 class LapsPolicy(models.Model):
     name = models.CharField(max_length=120, unique=True)
     description = models.TextField(blank=True)
+    is_default = models.BooleanField(default=True)
     account_name = models.CharField(max_length=120, default="Administrator")
     length = models.PositiveIntegerField(default=16)
     use_upper = models.BooleanField(default=True)
@@ -108,6 +109,8 @@ class LapsAccessLog(models.Model):
     action = models.CharField(max_length=32, choices=ACTIONS)
     requested_by = models.CharField(max_length=120, blank=True, default="")
     result = models.CharField(max_length=200, blank=True, default="")
+    secret_version = models.PositiveIntegerField(null=True, blank=True)
+    account_snapshot = models.CharField(max_length=120, blank=True, default="")
     reason = models.TextField(blank=True, default="")
     ticket = models.CharField(max_length=120, blank=True, default="")
     ip = models.GenericIPAddressField(null=True, blank=True)

@@ -1,3 +1,4 @@
+from utils.logs import HistoryMixin, result_source
 from rest_framework import viewsets
 from .models import PolicyType, Policy, PolicyAssignment, PolicyLog
 from .serializers import (
@@ -21,20 +22,22 @@ class PolicyViewSet(viewsets.ModelViewSet):
     pagination_class = OptionalPagination
 
 
-class PolicyAssignmentViewSet(viewsets.ModelViewSet):
-    queryset = (
-        PolicyAssignment.objects.select_related("policy", "assigned_to")
-        .all()
-        .order_by("-created_at")
-    )
+class PolicyAssignmentViewSet(HistoryMixin, viewsets.ModelViewSet):
+    http_method_names = ["get", "head", "options", "post"]
+    queryset = PolicyAssignment.objects.select_related("policy__policy_type", "assigned_to").order_by("-created_at", "-pk")
     serializer_class = PolicyAssignmentSerializer
+    search_fields = ("target_name", "assigned_to__username", "policy_name", "policy_type_name", "created_at")
+    search_scope = True
 
 
-class PolicyLogViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = PolicyLog.objects.exclude(details__source="client").order_by("-timestamp")
+class PolicyLogViewSet(HistoryMixin, viewsets.ReadOnlyModelViewSet):
+    queryset = PolicyLog.objects.alias(origin=result_source()).filter(origin="user").order_by("-timestamp", "-pk")
     serializer_class = PolicyLogSerializer
+    search_fields = (
+        "details__username", "details__client_uuid", "details__hostname", "details__client_hostname",
+        "details__policy_name", "details__policy_type", "details__message", "details__task_id", "timestamp",
+    )
 
 
-class ClientPolicyLogViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = PolicyLog.objects.filter(details__source="client").order_by("-timestamp")
-    serializer_class = PolicyLogSerializer
+class ClientPolicyLogViewSet(PolicyLogViewSet):
+    queryset = PolicyLog.objects.alias(origin=result_source()).filter(origin="client").order_by("-timestamp", "-pk")

@@ -6,7 +6,7 @@ from rest_framework.response import Response
 
 from user.models import Group, Organization, User
 from .capabilities import ensure_new_assignments
-from .models import Policy, PolicyAssignment
+from .models import Policy
 from .targets import target_list
 
 
@@ -48,7 +48,6 @@ def targets(request):
     delta = form.validated_data
     adding, removing = set(delta["add"]), set(delta["remove"])
     updated = 0
-    history = []
     with transaction.atomic():
         policies = {
             p.pk: p
@@ -83,21 +82,5 @@ def targets(request):
                     row.policies.remove(*removed)
                 if added:
                     row.policies.add(*added)
-                for action, changed in (
-                    ("policy_removed", removed),
-                    ("policy_assigned", added),
-                ):
-                    history.extend(
-                        PolicyAssignment(
-                            policy=policies[pk],
-                            assigned_to=row if scope == "users" else None,
-                            scope=scope,
-                            target_id=row.pk,
-                            target_name=str(row),
-                            action=action,
-                        )
-                        for pk in sorted(changed)
-                    )
                 updated += 1
-        PolicyAssignment.objects.bulk_create(history)
     return Response({"updated": updated})

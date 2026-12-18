@@ -1,4 +1,5 @@
 import io
+from ldif import LDIFWriter
 from xml.sax.saxutils import escape
 from pathlib import Path
 import reportlab
@@ -13,94 +14,52 @@ from reportlab.pdfbase.ttfonts import TTFont
 import os
 
 
-def _user_to_ldif(user_data):
-    dn = user_data.get("dn")
-    if not dn:
-        return ""
-    lines = [f"dn: {dn}"]
-    lines.append("objectClass: top")
-    lines.append("objectClass: inetOrgPerson")
-    lines.append("objectClass: posixAccount")
-    lines.append("objectClass: shadowAccount")
-    mapping = {
-        "uid": "uid",
-        "givenName": "givenName",
-        "sn": "sn",
-        "mail": "mail",
-        "phone": "telephoneNumber",
-        "uidNumber": "uidNumber",
-        "gidNumber": "gidNumber",
-        "homeDirectory": "homeDirectory",
-    }
-    for key, attr in mapping.items():
-        val = user_data.get(key)
-        if val is not None and str(val):
-            lines.append(f"{attr}: {val}")
-    cn = f"{user_data.get('givenName', '')} {user_data.get('sn', '')}".strip() or user_data.get(
-        "uid"
-    )
-    if cn:
-        lines.append(f"cn: {cn}")
-    return "\n".join(lines)
-
-
-def _group_to_ldif(group_data, schema_type):
-    dn = group_data.get("dn")
-    if not dn:
-        return ""
-    lines = [f"dn: {dn}"]
-    lines.append("objectClass: top")
-    if schema_type in ("groupOfNames", "both"):
-        lines.append("objectClass: groupOfNames")
-    if schema_type in ("posixGroup", "both"):
-        lines.append("objectClass: posixGroup")
-    if group_data.get("name"):
-        lines.append(f"cn: {group_data['name']}")
-    if group_data.get("description"):
-        lines.append(f"description: {group_data['description']}")
-    if schema_type in ("posixGroup", "both") and group_data.get("gidNumber"):
-        lines.append(f"gidNumber: {group_data['gidNumber']}")
-    if schema_type in ("groupOfNames", "both"):
-        for member_dn in group_data.get("members", []):
-            lines.append(f"member: {member_dn}")
-    if schema_type in ("posixGroup", "both"):
-        for member_uid in group_data.get("memberUids", []):
-            lines.append(f"memberUid: {member_uid}")
-    return "\n".join(lines)
-
-
-def _org_to_ldif(org_data, schema_type):
-    dn = org_data.get("dn")
-    if not dn:
-        return ""
-    ldif_parts = []
-    org_lines = [f"dn: {dn}"]
-    org_lines.append("objectClass: top")
-    org_lines.append("objectClass: organizationalUnit")
-    org_lines.append(f"ou: {org_data.get('name')}")
-    if org_data.get("description"):
-        org_lines.append(f"description: {org_data['description']}")
-    ldif_parts.append("\n".join(org_lines))
-    for group in org_data.get("groups", []):
-        ldif_parts.append(_group_to_ldif(group, schema_type))
-    for user in org_data.get("users", []):
-        ldif_parts.append(_user_to_ldif(user))
-    return "\n\n".join(filter(None, ldif_parts))
-
-
 def generate_ldif(data, kind, schema_type):
+    output = io.StringIO()
+    writer = LDIFWriter(output)
+
+    def record(entry, **attributes):
+        attrs = {}
+        for key, value in attributes.items():
+            values = value if isinstance(value, list) else [value]
+            encoded = [str(v).encode("utf-8") for v in values if v is not None and v != ""]
+            if encoded:
+                attrs[key] = encoded
+        writer.unparse(entry["dn"], attrs)
+
+    def user(row):
+        fields = {key: row.get(key) for key in (
+            "uid", "givenName", "sn", "mail", "uidNumber", "gidNumber", "homeDirectory", "loginShell"
+        )}
+        name = " ".join(filter(None, [row.get("givenName"), row.get("sn")]))
+        record(row, objectClass=["top", "inetOrgPerson", "posixAccount", "shadowAccount"],
+               cn=name or row["uid"], telephoneNumber=row.get("phone"),
+               shadowExpire=-1 if row.get("isActive", True) else 1, **fields)
+
+    def group(row):
+        classes = ["groupOfNames", "posixGroup"] if schema_type == "both" else [schema_type]
+        record(row, objectClass=["top", *classes], cn=row["name"], description=row.get("description"),
+               member=row.get("members"), memberUid=row.get("memberUids"), gidNumber=row.get("gidNumber"))
+
+    def organization(row):
+        record(row, objectClass=["top", "organizationalUnit"], ou=row["name"], description=row.get("description"))
+        for entry in row.get("groups", []):
+            group(entry)
+        for entry in row.get("users", []):
+            user(entry)
+
     if kind == "domain":
-        parts = []
-        for org in data.get("organizations", []):
-            parts.append(_org_to_ldif(org, schema_type))
-        return "\n\n".join(filter(None, parts))
+        for entry in data.get("organizations", []):
+            organization(entry)
     elif kind == "organization":
-        return _org_to_ldif(data, schema_type)
+        organization(data)
     elif kind == "group":
-        return _group_to_ldif(data.get("group", {}), schema_type)
+        group(data["group"])
     elif kind == "user":
-        return _user_to_ldif(data.get("user", {}))
-    return f"# Hata: Desteklenmeyen dışa aktarma türü: {kind}"
+        user(data["user"])
+    else:
+        raise ValueError("Geçersiz dışa aktarma kapsamı.")
+    return output.getvalue()
 
 
 def _setup_pdf_doc(buffer):
@@ -219,7 +178,8 @@ def _group_to_pdf_flow(group_data, styles, users_list=None):
         flow.append(Paragraph(detail, styles["Body"]))
     if users_list is not None:
         member_dns = group_data.get("members", [])
-        members = [u for u in users_list if u["dn"] in member_dns]
+        member_uids = group_data.get("memberUids", [])
+        members = [u for u in users_list if u["dn"] in member_dns or u["uid"] in member_uids]
         flow.append(Paragraph(f"<b>Üyeler ({len(members)}):</b>", styles["Body"]))
         for user in members:
             flow.append(

@@ -2,6 +2,8 @@
 
 Politikaları, istemci ve kullanıcı atamalarını, LDAP dizinini ve yerel yönetici parolalarının yaşam döngüsünü yönetir.
 
+[PMYS 0.1.8](https://github.com/ozgurentegrasyon-pmys/pmys/tree/v0.1.8) · [Docker Hub](https://hub.docker.com/r/cserma/pmys-policy/tags?name=0.1.8)
+
 Katalogdaki her politika türünün ajan desteği ayrı gösterilir. Yalnızca desteklenen politikalar yeni atanabilir. Önceki sürümlerden gelen destek dışı atamalar görüntülenebilir ve kaldırılabilir. Ajanın desteklediği türler [politika listesinde](policy/supported.json) yer alır.
 
 ## Docker ile kullanım
