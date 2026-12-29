@@ -28,21 +28,50 @@ def generate_ldif(data, kind, schema_type):
         writer.unparse(entry["dn"], attrs)
 
     def user(row):
-        fields = {key: row.get(key) for key in (
-            "uid", "givenName", "sn", "mail", "uidNumber", "gidNumber", "homeDirectory", "loginShell"
-        )}
+        fields = {
+            key: row.get(key)
+            for key in (
+                "uid",
+                "givenName",
+                "sn",
+                "mail",
+                "uidNumber",
+                "gidNumber",
+                "homeDirectory",
+                "loginShell",
+            )
+        }
         name = " ".join(filter(None, [row.get("givenName"), row.get("sn")]))
-        record(row, objectClass=["top", "inetOrgPerson", "posixAccount", "shadowAccount"],
-               cn=name or row["uid"], telephoneNumber=row.get("phone"),
-               shadowExpire=-1 if row.get("isActive", True) else 1, **fields)
+        record(
+            row,
+            objectClass=["top", "inetOrgPerson", "posixAccount", "shadowAccount"],
+            cn=name or row["uid"],
+            telephoneNumber=row.get("phone"),
+            shadowExpire=-1 if row.get("isActive", True) else 1,
+            **fields,
+        )
 
     def group(row):
-        classes = ["groupOfNames", "posixGroup"] if schema_type == "both" else [schema_type]
-        record(row, objectClass=["top", *classes], cn=row["name"], description=row.get("description"),
-               member=row.get("members"), memberUid=row.get("memberUids"), gidNumber=row.get("gidNumber"))
+        classes = row.get("groupClasses")
+        if not classes:
+            classes = ["groupOfNames", "posixGroup"] if schema_type == "both" else [schema_type]
+        record(
+            row,
+            objectClass=["top", *classes],
+            cn=row["name"],
+            description=row.get("description"),
+            member=row.get("members"),
+            memberUid=row.get("memberUids"),
+            gidNumber=row.get("gidNumber"),
+        )
 
     def organization(row):
-        record(row, objectClass=["top", "organizationalUnit"], ou=row["name"], description=row.get("description"))
+        record(
+            row,
+            objectClass=["top", "organizationalUnit"],
+            ou=row["name"],
+            description=row.get("description"),
+        )
         for entry in row.get("groups", []):
             group(entry)
         for entry in row.get("users", []):

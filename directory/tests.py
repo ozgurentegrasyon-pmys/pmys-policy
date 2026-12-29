@@ -85,9 +85,7 @@ class LDAPAvailabilityTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.json(), tree)
 
-    @patch(
-        "directory.views.svc.suggest_ids", return_value={"uidNumber": 1001, "gidNumber": 1001}
-    )
+    @patch("directory.views.svc.suggest_ids", return_value={"uidNumber": 1001, "gidNumber": 1001})
     def test_available_identifier_suggestion_preserves_result(self, suggest_ids):
         response = self.client.get(self.paths[2], **self.headers)
         self.assertEqual(response.status_code, 200)
@@ -122,7 +120,10 @@ class LDAPAvailabilityTests(TestCase):
         connection.strategy.add_entry(
             group, {"objectClass": "groupOfNames", "cn": "Example", "member": "cn=admin," + base}
         )
-        with patch("directory.services.BASE_DN", base), patch("directory.services.ldap_conn", side_effect=lambda: nullcontext(connection)):
+        with (
+            patch("directory.services.BASE_DN", base),
+            patch("directory.services.ldap_conn", side_effect=lambda: nullcontext(connection)),
+        ):
             user = services.create_user(
                 organization, {"uid": "test-user", "givenName": "Test", "sn": "User"}, group
             )
@@ -149,6 +150,7 @@ class DirectoryPDFTests(TestCase):
         )
         self.assertTrue(result.read().startswith(b"%PDF-"))
 
+
 class DirectoryOriginTests(TestCase):
     @patch("directory.sync.load_tree")
     def test_complete_sync_only_retires_known_directory_users_and_memberships(self, load):
@@ -160,9 +162,24 @@ class DirectoryOriginTests(TestCase):
         org_dn = "ou=Office,dc=fixture"
         group_dn = "cn=Directory," + org_dn
         user_dn = "uid=directory-only," + group_dn
-        load.return_value = {"organizations": [{"dn": org_dn, "entryUUID": "office-id", "name": "Office", "groups": [
-            {"dn": group_dn, "entryUUID": "group-id", "name": "Directory", "members": [user_dn]}
-        ], "users": [{"dn": user_dn, "uid": "directory-only", "groups": ["Directory"]}]}]}
+        load.return_value = {
+            "organizations": [
+                {
+                    "dn": org_dn,
+                    "entryUUID": "office-id",
+                    "name": "Office",
+                    "groups": [
+                        {
+                            "dn": group_dn,
+                            "entryUUID": "group-id",
+                            "name": "Directory",
+                            "members": [user_dn],
+                        }
+                    ],
+                    "users": [{"dn": user_dn, "uid": "directory-only", "groups": ["Directory"]}],
+                }
+            ]
+        }
         sync_users()
         directory = Group.objects.get(name="Directory")
         account = User.objects.get(username="directory-only")
@@ -190,9 +207,11 @@ class DirectoryOriginTests(TestCase):
         person = Mock()
         person.__getitem__ = Mock(return_value=Mock(value="test-user"))
         group = Mock(entry_dn="cn=team,dc=example")
+
         def search(base, *args, **kwargs):
             c.entries = [group] if base == services.org_container_base() else [person]
             c.result = {"result": 0}
+
         c.search.side_effect = search
         c.delete.return_value = False
         restore = {"member": [(services.ADD, ["uid=test-user,dc=example"])]}

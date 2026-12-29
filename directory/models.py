@@ -48,4 +48,10 @@ class DirectoryUserOrigin(models.Model):
     entry_uuid = models.CharField(max_length=64, blank=True, default="")
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["source", "entry_uuid"], condition=~models.Q(entry_uuid=""), name="unique_directory_user_identity")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source", "entry_uuid"],
+                condition=~models.Q(entry_uuid=""),
+                name="unique_directory_user_identity",
+            )
+        ]

@@ -3,6 +3,29 @@ from rest_framework import serializers
 from .files import dn_parts
 
 
+class DirectoryPasswordField(serializers.CharField):
+    default_error_messages = {
+        "max_length": "LDAP parolası en fazla {max_length} karakter olabilir.",
+        "null": "Geçerli bir LDAP parolası girin.",
+    }
+
+    def __init__(self, **kwargs):
+        super().__init__(
+            required=False,
+            allow_blank=True,
+            trim_whitespace=False,
+            max_length=1024,
+            write_only=True,
+            style={"input_type": "password"},
+            **kwargs,
+        )
+
+    def to_internal_value(self, data):
+        if not isinstance(data, str) or not data.strip() or "\x00" in data:
+            raise serializers.ValidationError("Geçerli bir LDAP parolası girin.")
+        return super().to_internal_value(data)
+
+
 class ImportUserSerializer(serializers.Serializer):
     uid = serializers.CharField(max_length=150)
     dn = serializers.CharField(required=False, allow_blank=True, allow_null=True)
@@ -10,13 +33,17 @@ class ImportUserSerializer(serializers.Serializer):
     primaryGroup = serializers.CharField(required=False, allow_blank=True)
     groupDns = serializers.ListField(child=serializers.CharField(), required=False)
     groups = serializers.ListField(child=serializers.CharField(), required=False)
-    givenName = serializers.CharField(required=False, allow_blank=True, max_length=30)
-    sn = serializers.CharField(required=False, allow_blank=True, max_length=30)
-    mail = serializers.CharField(required=False, allow_blank=True, max_length=254)
+    givenName = serializers.CharField(required=False, allow_blank=True, max_length=150)
+    sn = serializers.CharField(required=False, allow_blank=True, max_length=150)
+    mail = serializers.EmailField(required=False, allow_blank=True, max_length=254)
     phone = serializers.CharField(required=False, allow_blank=True)
-    userPassword = serializers.CharField(required=False, allow_blank=True, allow_null=True, trim_whitespace=False)
-    uidNumber = serializers.IntegerField(required=False, min_value=1, max_value=2147483647, allow_null=True)
-    gidNumber = serializers.IntegerField(required=False, min_value=1, max_value=2147483647, allow_null=True)
+    userPassword = DirectoryPasswordField(allow_null=True)
+    uidNumber = serializers.IntegerField(
+        required=False, min_value=1, max_value=2147483647, allow_null=True
+    )
+    gidNumber = serializers.IntegerField(
+        required=False, min_value=1, max_value=2147483647, allow_null=True
+    )
     homeDirectory = serializers.CharField(required=False, allow_blank=True)
     loginShell = serializers.CharField(required=False, allow_blank=True)
     isActive = serializers.BooleanField(required=False)

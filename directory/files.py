@@ -45,7 +45,10 @@ def normalize_payload(data):
 
 
 def ldif_payload(raw):
-    if any(b":<" in line.split(b" ", 1)[0] or line.lower().startswith(b"changetype:") for line in raw.splitlines()):
+    if any(
+        b":<" in line.split(b" ", 1)[0] or line.lower().startswith(b"changetype:")
+        for line in raw.splitlines()
+    ):
         invalid("Yalnızca kayıt içeren LDIF dosyaları desteklenir.")
     reader = LDIFRecordList(BytesIO(raw), process_url_schemes=[])
     try:
@@ -65,14 +68,26 @@ def ldif_payload(raw):
             if "description" in fields:
                 org["description"] = fields["description"][0]
         elif key == "cn":
-            group = {"cn": value, "dn": dn, "members": fields.get("member", []),
-                     "memberUids": fields.get("memberuid", [])}
+            group = {
+                "cn": value,
+                "dn": dn,
+                "members": fields.get("member", []),
+                "memberUids": fields.get("memberuid", []),
+            }
             if "description" in fields:
                 group["description"] = fields["description"][0]
             org["groups"].append(group)
         elif key == "uid":
             user = {"uid": value, "dn": dn}
-            for attribute in ("givenName", "sn", "mail", "uidNumber", "gidNumber", "homeDirectory", "loginShell"):
+            for attribute in (
+                "givenName",
+                "sn",
+                "mail",
+                "uidNumber",
+                "gidNumber",
+                "homeDirectory",
+                "loginShell",
+            ):
                 if attribute.lower() in fields:
                     user[attribute] = fields[attribute.lower()][0]
             if "telephonenumber" in fields:

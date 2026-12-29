@@ -26,10 +26,15 @@ class AgentCapabilitiesTests(TestCase):
     def test_catalog_exposes_support_without_removing_legacy_rows(self):
         for record, expected in [(self.ok, True), (self.old, False)]:
             self.assertEqual(PolicySerializer(record).data["agent_supported"], expected)
-            self.assertEqual(PolicyTypeSerializer(record.policy_type).data["agent_supported"], expected)
+            self.assertEqual(
+                PolicyTypeSerializer(record.policy_type).data["agent_supported"], expected
+            )
 
     def test_new_unsupported_link_is_rejected_old_link_can_remain_or_be_removed(self):
-        for obj, serializer, field in [(self.client_device, ClientSerializer, "policy_ids"), (self.user, UserSerializer, "policies")]:
+        for obj, serializer, field in [
+            (self.client_device, ClientSerializer, "policy_ids"),
+            (self.user, UserSerializer, "policies"),
+        ]:
             with self.subTest(resource=field):
                 change = serializer(obj, data={field: [self.old.pk]}, partial=True)
                 self.assertFalse(change.is_valid())
@@ -44,15 +49,21 @@ class AgentCapabilitiesTests(TestCase):
                 self.assertEqual(set(obj.policies.values_list("id", flat=True)), {self.ok.pk})
 
     def test_explicit_assignment_and_catalog_edits_cannot_change_to_unsupported(self):
-        add = PolicyAssignmentSerializer(data={"policy_id": self.old.pk, "assigned_to_id": self.user.pk})
+        add = PolicyAssignmentSerializer(
+            data={"policy_id": self.old.pk, "assigned_to_id": self.user.pk}
+        )
         self.assertFalse(add.is_valid())
         direct = PolicyAssignment.objects.create(policy=self.old, assigned_to=self.user)
         keep = PolicyAssignmentSerializer(direct, data={"policy_id": self.old.pk}, partial=True)
         self.assertTrue(keep.is_valid(), keep.errors)
         self.client_device.policies.add(self.ok)
-        edit = PolicySerializer(self.ok, data={"policy_type": self.old.policy_type_id}, partial=True)
+        edit = PolicySerializer(
+            self.ok, data={"policy_type": self.old.policy_type_id}, partial=True
+        )
         self.assertFalse(edit.is_valid())
-        rename = PolicyTypeSerializer(self.ok.policy_type, data={"name": "test_new_unsupported"}, partial=True)
+        rename = PolicyTypeSerializer(
+            self.ok.policy_type, data={"name": "test_new_unsupported"}, partial=True
+        )
         self.assertFalse(rename.is_valid())
 
     def test_delivery_excludes_old_links_and_reports_preexisting_incompatible_jobs(self):
@@ -63,7 +74,9 @@ class AgentCapabilitiesTests(TestCase):
         self.assertEqual([p["id"] for p in payload["policies"]["client"]], [self.ok.pk])
         self.assertEqual(payload["policies"]["user"], [])
         payload["policies"]["client"].append({"policy_type__name": self.old.policy_type.name})
-        task = AgentTask.objects.create(client=self.client_device, action="apply_policies", payload=payload)
+        task = AgentTask.objects.create(
+            client=self.client_device, action="apply_policies", payload=payload
+        )
         with patch("integration.tasks.requests.post") as network:
             dispatch(task.pk)
             network.assert_not_called()
@@ -90,6 +103,8 @@ class AgentCapabilitiesTests(TestCase):
             self.assertEqual(response.status_code, 400)
             self.assertFalse(target.policies.exists())
             target.policies.add(self.ok)
-            change = PolicySerializer(self.ok, data={"policy_type": self.old.policy_type.pk}, partial=True)
+            change = PolicySerializer(
+                self.ok, data={"policy_type": self.old.policy_type.pk}, partial=True
+            )
             self.assertFalse(change.is_valid())
             target.policies.clear()

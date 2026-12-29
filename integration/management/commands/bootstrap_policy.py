@@ -10,7 +10,9 @@ from policy.models import Policy, PolicyType
 class Command(BaseCommand):
     def handle(self, *args, **options):
         with transaction.atomic():
-            user, _ = get_user_model().objects.select_for_update().get_or_create(username="pmys-gateway")
+            user, _ = (
+                get_user_model().objects.select_for_update().get_or_create(username="pmys-gateway")
+            )
             usable_password = user.has_usable_password()
             if not user.is_staff or not user.is_superuser or usable_password:
                 user.is_staff = True

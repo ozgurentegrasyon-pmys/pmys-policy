@@ -2,9 +2,7 @@ from django.db import migrations, models
 
 
 def existing_sessions(apps, schema_editor):
-    clients = apps.get_model("client", "Client").objects.using(
-        schema_editor.connection.alias
-    )
+    clients = apps.get_model("client", "Client").objects.using(schema_editor.connection.alias)
     for client in (
         clients.filter(users_logged_in__isnull=False)
         .distinct()

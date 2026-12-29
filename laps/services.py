@@ -1,3 +1,4 @@
+import json
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import timedelta
@@ -7,12 +8,14 @@ from django.db.models import Case, CharField, F, Q, When, Window
 from django.db.models.fields.json import KT
 from django.db.models.functions import RowNumber
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from django.utils.dateparse import parse_datetime
 
 from client.models import Client
 from integration.models import AgentTask
 from integration.tasks import enqueue
 
+from .compatibility import rotation_problem
 from .models import LapsAccessLog, LapsAssignment, LapsPolicy, LapsSecret, LapsSecretHistory
 from .utils import dec, enc
 
@@ -26,6 +29,12 @@ class RotationTarget:
     source: str | None
     override: str
 
+    def access_revision(self):
+        identity = [self.policy_id, self.source, self.account]
+        if self.secret:
+            identity.extend([self.secret.pk, self.secret.version])
+        return salted_hmac("laps.grant", json.dumps(identity), algorithm="sha256").hexdigest()
+
     @property
     def policy_id(self):
         if self.policy:
@@ -37,7 +46,7 @@ def assignment_keys(client):
     return (("client", client.uuid), ("group", client.group_dn), ("org", client.organization_dn))
 
 
-def rotation_targets(clients):
+def rotation_targets(clients, *, include_password=False):
     if not clients:
         return {}
     identifiers = defaultdict(set)
@@ -59,11 +68,10 @@ def rotation_targets(clients):
         LapsPolicy.objects.filter(disabled=False, is_default=True).order_by("-id").first()
     )
     secrets = defaultdict(dict)
-    for secret in (
-        LapsSecret.objects.filter(client__in=clients)
-        .exclude(password_encrypted="")
-        .defer("password_encrypted")
-    ):
+    records = LapsSecret.objects.filter(client__in=clients).exclude(password_encrypted="")
+    if not include_password:
+        records = records.defer("password_encrypted")
+    for secret in records:
         secrets[secret.client_id][secret.account_name] = secret
     targets = {}
     for client in clients:
@@ -114,7 +122,7 @@ ROTATION_ERRORS = {
     "Unsupported post-auth action": "Ajan, politikada seçilen yenileme sonrası işlemi desteklemiyor.",
     "Invalid local account name": "Yerel hesap adı geçersiz.",
     "Geçersiz hesap adı.": "Yerel hesap adı geçersiz.",
-    "Password length must be between 8 and 128": "Politikadaki parola uzunluğu 8 ile 128 arasında olmalıdır.",
+    "Password length must be between 8 and 128": "Politikadaki parola uzunluğu 16 ile 128 arasında olmalıdır.",
     "Password length must be between 16 and 128": "Politikadaki parola uzunluğu 16 ile 128 arasında olmalıdır.",
 }
 
@@ -136,6 +144,9 @@ def populate_rotation_status(clients):
         client.expires_at = target.secret.expires_at if target.secret else None
         client.rotation_status = None
         client.rotation_error = None
+        client.rotation_blocker = rotation_problem(
+            target.policy, target.account, renamed=target.secret is not None
+        )
         if target.account:
             groups[(target.policy_id, target.account)].append(client.pk)
     if not groups:
@@ -180,28 +191,23 @@ def populate_rotation_status(clients):
 def rotate_now(client_id, by="", *, bulk=False):
     client = Client.objects.select_for_update().get(pk=client_id)
     target = rotation_targets([client])[client.pk]
-    policy, account = target.policy, target.request_account
-    if not account:
-        raise ValueError(
-            "Hedef hesap belirlenemedi. Yenilemek istediğiniz yerel hesabı bir LAPS politikasında belirtin."
-        )
-    rename_enabled = bool(policy and policy.rename_admin and policy.rename_admin_to)
-    if rename_enabled and target.secret is not None:
-        account = policy.rename_admin_to
-        rename_enabled = False
-    pending = AgentTask.objects.filter(
-        client=client,
-        action="set_local_admin_password",
-        completed_at__isnull=True,
-        payload__account=account,
-    ).first()
-    if pending:
-        if pending.payload.get("policy_id") != target.policy_id or (
-            pending.payload.get("rename", {}).get("enabled")
-            and pending.payload["rename"].get("new_name") != target.account
-        ):
-            raise ValueError("Bu hesap için önceki yenileme isteğinin sonucunu bekleyin.")
-        return pending
+    policy = target.policy
+    if target.policy_id is not None:
+        locked = LapsPolicy.objects.select_for_update().filter(pk=target.policy_id).first()
+        if locked is None or (policy and locked.disabled):
+            raise ValueError("Parola politikası değişti. İstemciyi yenileyin.")
+        if policy:
+            if (policy.account_name, policy.rename_admin, policy.rename_admin_to) != (
+                locked.account_name,
+                locked.rename_admin,
+                locked.rename_admin_to,
+            ):
+                raise ValueError("Yönetilen hesap değişti. İstemciyi yenileyin.")
+            policy = locked
+    issue = rotation_problem(policy, target.account, renamed=target.secret is not None)
+    if issue:
+        raise ValueError(issue)
+    account = target.account
     payload = {
         "uuid": str(client.pmys_device_id),
         "account": account,
@@ -211,7 +217,7 @@ def rotate_now(client_id, by="", *, bulk=False):
             "action": policy.post_auth_action if policy else "none",
             "delay_minutes": policy.post_auth_delay_minutes if policy else 0,
         },
-        "rename": {"enabled": rename_enabled, "new_name": policy.rename_admin_to if policy else ""},
+        "rename": {"enabled": False, "new_name": ""},
         "policy": {
             "length": policy.length if policy else 16,
             "use_upper": policy.use_upper if policy else True,
@@ -222,6 +228,19 @@ def rotate_now(client_id, by="", *, bulk=False):
             "enforce_max_age": policy.enforce_max_age if policy else True,
         },
     }
+    accounts = {account, target.account}
+    pending = AgentTask.objects.filter(
+        Q(payload__account__in=accounts)
+        | Q(payload__rename__enabled=True, payload__rename__new_name__in=accounts),
+        client=client,
+        action="set_local_admin_password",
+        completed_at__isnull=True,
+    ).first()
+    if pending:
+        fields = ("policy_id", "account", "rename", "policy", "post_auth")
+        if any(pending.payload.get(key) != payload[key] for key in fields):
+            raise ValueError("Bu hesap için önceki yenileme isteğinin sonucunu bekleyin.")
+        return pending
     task = enqueue(client, "set_local_admin_password", payload)
     LapsAccessLog.objects.create(
         client=client,
@@ -260,20 +279,32 @@ def accept_secret_result(task, report, success, error=""):
     )
     if secret:
         if secret.password_encrypted:
-            LapsSecretHistory.objects.create(
+            previous = LapsSecretHistory.objects.create(
                 client=client,
                 account_name=account,
                 password_encrypted=secret.password_encrypted,
                 version=secret.version,
             )
+            if secret.last_rotated_at:
+                LapsSecretHistory.objects.filter(pk=previous.pk).update(
+                    rotated_at=secret.last_rotated_at
+                )
         secret.version += 1
     else:
         secret = LapsSecret(client=client, account_name=account, version=1)
     secret.password_encrypted = enc(password)
     secret.last_rotated_at = timezone.now()
     rotation_days = task.payload.get("policy", {}).get("rotation_days", 30)
-    fallback_expiry = timezone.now() + timedelta(days=rotation_days) if rotation_days > 0 else None
-    secret.expires_at = parse_datetime(report.get("expires_at") or "") or fallback_expiry
+    expiry = report.get("expires_at")
+    try:
+        expires_at = parse_datetime(expiry) if isinstance(expiry, str) else None
+        if expires_at and timezone.is_naive(expires_at):
+            expires_at = timezone.make_aware(expires_at)
+    except (OverflowError, ValueError):
+        expires_at = None
+    if expires_at is None and rotation_days > 0:
+        expires_at = secret.last_rotated_at + timedelta(days=rotation_days)
+    secret.expires_at = expires_at
     secret.policy = policy
     secret.save()
     keep = policy.history_keep if policy else 10
@@ -300,26 +331,29 @@ def accept_secret_result(task, report, success, error=""):
 def _get_client_by_key(key):
     if type(key) not in (int, str) or not str(key).strip() or len(str(key)) > 200:
         raise ValueError("Geçerli bir istemci seçin.")
+    if isinstance(key, str):
+        client = Client.objects.filter(uuid=key.strip()).first()
+        if client:
+            return client
     key = str(key).strip()
     if key.isascii() and key.isdigit() and len(key) <= 19 and int(key) < 2**63:
         client = Client.objects.filter(pk=int(key)).first()
         if client:
             return client
-    client = Client.objects.filter(uuid=key).first()
-    if client is None:
-        matches = list(Client.objects.filter(hostname=key)[:2])
-        if len(matches) > 1:
-            raise ValueError("Bu adla birden fazla istemci var. İstemci kimliğini kullanın.")
-        client = matches[0] if matches else None
-    if client is None:
+    matches = list(Client.objects.filter(hostname=key)[:2])
+    if len(matches) > 1:
+        raise ValueError("Bu adla birden fazla istemci var. İstemci kimliğini kullanın.")
+    if not matches:
         raise ValueError("İstemci bulunamadı.")
-    return client
+    return matches[0]
 
 
 def get_secret_for_client(client_id, context=None):
     context = context or {}
     client = Client.objects.get(pk=client_id)
-    target = rotation_targets([client])[client.pk]
+    target = rotation_targets([client], include_password=True)[client.pk]
+    if "target_revision" in context and context["target_revision"] != target.access_revision():
+        raise PermissionError("Hesap veya parola değişti. Görüntüleme iznini yenileyin.")
     policy, account, secret = target.policy, target.account, target.secret
     reader_policy = policy or (secret.policy if secret else None)
     if (
@@ -385,9 +419,13 @@ def rotate_now_for_machine_key(key, by=""):
 
 def bulk_rotate_by_keys(keys, by=""):
     errors = []
+    requested = set()
     for key in keys:
         try:
             device = _get_client_by_key(key)
+            if device.pk in requested:
+                continue
+            requested.add(device.pk)
             rotate_now(device.pk, by, bulk=True)
         except (ValueError, Client.DoesNotExist) as error:
             errors.append({"key": key, "error": str(error)})

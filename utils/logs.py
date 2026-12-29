@@ -1,10 +1,11 @@
 import re
 import unicodedata
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.db import connections
 from django.db.models import Case, CharField, F, Func, Q, TextField, Value, When
 from django.db.models.fields.json import KT
-from django.db.models.functions import Cast, Concat, Lower
+from django.db.models.functions import Cast, Concat, Lower, TruncDate, TruncTime
 from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
 
@@ -56,24 +57,34 @@ def search_text(field):
 
 def folded(expression, connection):
     if connection.vendor == "sqlite":
+
         def normalize_sqlite(value):
-            decoded = re.sub(r"\\u([0-9a-cA-Ce-fE-F][0-9a-fA-F]{3}|[dD][0-7][0-9a-fA-F]{2})",
-                             lambda match: chr(int(match[1], 16)), str(value or ""))
+            decoded = re.sub(
+                r"\\u([0-9a-cA-Ce-fE-F][0-9a-fA-F]{3}|[dD][0-7][0-9a-fA-F]{2})",
+                lambda match: chr(int(match[1], 16)),
+                str(value or ""),
+            )
             return normalize(decoded)
 
         connection.ensure_connection()
         connection.connection.create_function("pmys_fold", 1, normalize_sqlite)
         return Func(expression, function="pmys_fold", output_field=TextField())
-    return Lower(Func(
-        expression, Value("ÇçĞğİIıÖöŞşÜüÂâÎîÛû"), Value("ccggiiioossuuaaiiuu"),
-        function="TRANSLATE", output_field=TextField(),
-    ))
+    return Lower(
+        Func(
+            expression,
+            Value("ÇçĞğİIıÖöŞşÜüÂâÎîÛû"),
+            Value("ccggiiioossuuaaiiuu"),
+            function="TRANSLATE",
+            output_field=TextField(),
+        )
+    )
 
 
 def label(field, names):
     return Case(
         *(When(**{field: code}, then=Value(title)) for code, title in names.items()),
-        default=Value(""), output_field=CharField(),
+        default=Value(""),
+        output_field=CharField(),
     )
 
 
@@ -81,9 +92,14 @@ def result_source():
     return Case(
         When(details__source="client", then=Value("client")),
         When(details__source="user", then=Value("user")),
-        When(Q(details__username__isnull=False) & ~Q(details__username=None) & ~Q(details__username=""),
-             then=Value("user")),
-        default=Value("client"), output_field=CharField(),
+        When(
+            Q(details__username__isnull=False)
+            & ~Q(details__username=None)
+            & ~Q(details__username=""),
+            then=Value("user"),
+        ),
+        default=Value("client"),
+        output_field=CharField(),
     )
 
 
@@ -100,7 +116,9 @@ class HistoryPagination(PageNumberPagination):
 
     def get_paginated_response(self, data):
         response = super().get_paginated_response(data)
-        response.data.update(actions=self.actions, page=self.page.number, pages=self.page.paginator.num_pages)
+        response.data.update(
+            actions=self.actions, page=self.page.number, pages=self.page.paginator.num_pages
+        )
         return response
 
 
@@ -126,8 +144,22 @@ class HistoryMixin:
             parts = [F("action"), Value(" "), label("action", ACTION_LABELS)]
             if self.search_scope:
                 parts.extend([Value(" "), label("scope", SCOPE_LABELS)])
+            try:
+                zone = ZoneInfo(self.request.query_params.get("tz", "UTC"))
+            except (ValueError, ZoneInfoNotFoundError, OSError):
+                raise ValidationError("Saat dilimi geçersiz.")
             for field in self.search_fields:
-                parts.extend([Value(" "), search_text(field)])
+                if field in {"timestamp", "created_at"}:
+                    parts.extend(
+                        [
+                            Value(" "),
+                            Cast(TruncDate(field, tzinfo=zone), TextField()),
+                            Value(" "),
+                            Cast(TruncTime(field, tzinfo=zone), TextField()),
+                        ]
+                    )
+                else:
+                    parts.extend([Value(" "), search_text(field)])
             text = Concat(*parts, output_field=TextField())
             queryset = queryset.alias(search_text=folded(text, connections[queryset.db]))
             query = re.sub(r"\b(\d{2})[./](\d{2})[./](\d{4})\b", r"\3-\2-\1", query)

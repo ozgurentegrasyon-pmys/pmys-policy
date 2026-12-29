@@ -1,5 +1,6 @@
 from datetime import date, datetime, time, timedelta
 
+from rest_framework.exceptions import APIException
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status, viewsets
@@ -8,12 +9,16 @@ from django.utils import timezone as djtz
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from django.http import Http404
-from django.db.models import Max, Q
-from django.db import transaction
+from django.db.models import F, Max, Q, TextField, Value
+from django.db.models.functions import Concat
+from django.db import connection, connections, transaction
+from utils.logs import folded, label, normalize
 from utils.pagination import OptionalPagination
 from client.models import Client
+from integration.models import AgentTask
 from .serializers import (
     ClientLiteSerializer,
+    policy_revision,
     LapsAccessLogSerializer,
     LapsPolicySerializer,
     LapsAssignmentSerializer,
@@ -24,10 +29,11 @@ from . import services as svc
 
 class ClientsListView(APIView):
     def get(self, request):
+        connection_events = ("register", "registered", "online", "connected", "login", "logout")
         clients = list(
-            Client.objects.annotate(last_logged_at=Max("logs__timestamp")).order_by(
-                "hostname", "id"
-            )
+            Client.objects.annotate(
+                last_logged_at=Max("logs__timestamp", filter=Q(logs__action__in=connection_events))
+            ).order_by("hostname", "id")
         )
         svc.populate_rotation_status(clients)
         data = ClientLiteSerializer(clients, many=True).data
@@ -59,6 +65,7 @@ class ClientSecretByKeyView(APIView):
             context = {
                 "actor": actor,
                 "reason": grant.reason,
+                "target_revision": grant.target_revision,
                 "ticket": grant.ticket,
                 "ip": grant.ip,
                 "ua": grant.user_agent,
@@ -88,12 +95,12 @@ class ClientsBulkRotateView(APIView):
     def post(self, request):
         if not isinstance(request.data, dict):
             return Response({"detail": "İstemci listesi bekleniyor."}, status=400)
-        keys = (
-            request.data.get("keys")
-            or request.data.get("uuids")
-            or request.data.get("ids")
-            or request.data.get("clientIds")
-        )
+        fields = [key for key in ("keys", "uuids", "ids", "clientIds") if key in request.data]
+        if len(fields) > 1:
+            return Response(
+                {"detail": "Yenileme için tek bir istemci listesi gönderin."}, status=400
+            )
+        keys = request.data[fields[0]] if fields else None
         if (
             not isinstance(keys, list)
             or not keys
@@ -113,10 +120,76 @@ class ClientHistoryByKeyView(APIView):
             return Response({"detail": str(e)}, status=404)
 
 
+def lock_configuration():
+    if connection.vendor == "postgresql":
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT pg_advisory_xact_lock(hashtext('pmys'), hashtext('laps.configuration'))"
+            )
+
+
+class PolicyChanged(APIException):
+    status_code = 409
+    default_detail = "Politika değişti. Güncel kaydı kontrol edip yeniden deneyin."
+
+
 class PolicyViewSet(viewsets.ModelViewSet):
     queryset = LapsPolicy.objects.all().order_by("name")
     serializer_class = LapsPolicySerializer
     pagination_class = OptionalPagination
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        return (
+            queryset.select_for_update()
+            if self.request.method in ("PUT", "PATCH", "DELETE")
+            else queryset
+        )
+
+    def get_object(self):
+        policy = super().get_object()
+        if self.request.method in ("PUT", "PATCH", "DELETE"):
+            data = (
+                self.request.query_params if self.request.method == "DELETE" else self.request.data
+            )
+            if (
+                isinstance(data, dict)
+                and "revision" in data
+                and data["revision"] != policy_revision(policy)
+            ):
+                raise PolicyChanged()
+        return policy
+
+    @transaction.atomic
+    def create(self, request, *args, **kwargs):
+        lock_configuration()
+        return super().create(request, *args, **kwargs)
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        lock_configuration()
+        return super().update(request, *args, **kwargs)
+
+    def perform_destroy(self, instance):
+        if AgentTask.objects.filter(
+            action="set_local_admin_password",
+            payload__policy_id=instance.pk,
+            completed_at__isnull=True,
+        ).exists():
+            raise PolicyChanged(
+                "Politikayı silmeden önce bekleyen parola yenilemelerinin bitmesini bekleyin."
+            )
+        if instance.readers and instance.secrets.exclude(password_encrypted="").exists():
+            raise PolicyChanged(
+                "Bu politika kayıtlı parolaların erişimini sınırlıyor. Silmeden önce ilgili "
+                "hesaplara başka bir politika atayıp parolalarını yenileyin."
+            )
+        super().perform_destroy(instance)
+
+    @transaction.atomic
+    def destroy(self, request, *args, **kwargs):
+        lock_configuration()
+        return super().destroy(request, *args, **kwargs)
 
 
 @api_view(["GET"])
@@ -152,6 +225,7 @@ def client_effective_policy(request, key: str):
 @permission_classes([IsAuthenticated])
 @transaction.atomic
 def create_assignment(request):
+    lock_configuration()
     ser = LapsAssignmentSerializer(data=request.data)
     ser.is_valid(raise_exception=True)
     values = dict(ser.validated_data)
@@ -177,7 +251,9 @@ def list_assignments(request):
 
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
+@transaction.atomic
 def delete_assignment(request, pk: int):
+    lock_configuration()
     try:
         LapsAssignment.objects.get(pk=pk).delete()
         return Response({"ok": True})
@@ -195,25 +271,56 @@ class LogsListView(APIView):
         client = request.query_params.get("client")
         date_from = request.query_params.get("date_from")
         date_to = request.query_params.get("date_to")
-        if q:
-            qs = qs.filter(
-                Q(client__hostname__icontains=q)
-                | Q(client__uuid__icontains=q)
-                | Q(requested_by__icontains=q)
-                | Q(result__icontains=q)
-                | Q(account_snapshot__icontains=q)
-                | Q(secret__account_name__icontains=q)
-                | Q(reason__icontains=q)
-                | Q(ticket__icontains=q)
+        if q and q.strip():
+            if len(q) > 160:
+                return Response({"detail": "Arama metni 160 karakteri aşamaz."}, status=400)
+            actions = {
+                "view": "Görüntüleme",
+                "rotate": "Yenileme",
+                "bulk_rotate": "Toplu yenileme",
+                "report": "Bildirim",
+                "error": "Hata",
+            }
+            results = {
+                "ok": "Başarılı",
+                "pending": "İstek alındı",
+                "agent-failed": "Ajan işlemi tamamlayamadı",
+            }
+            fields = (
+                "client__hostname",
+                "client__uuid",
+                "requested_by",
+                "result",
+                "account_snapshot",
+                "secret__account_name",
+                "reason",
+                "ticket",
+                "action",
             )
+            parts = [label("action", actions), Value(" "), label("result", results)]
+            for field in fields:
+                parts.extend((Value(" "), F(field)))
+            text = Concat(*parts, output_field=TextField())
+            qs = qs.alias(search_text=folded(text, connections[qs.db]))
+            for term in normalize(q).split():
+                qs = qs.filter(search_text__contains=term)
         if action:
             qs = qs.filter(action=action)
-        if client:
+        if client and client.strip():
             client = client.strip()
-            matches = Q(client__uuid=client) | Q(client__hostname__iexact=client)
-            if client.isascii() and client.isdigit() and len(client) <= 19 and int(client) < 2**63:
-                matches |= Q(client_id=int(client))
-            qs = qs.filter(matches)
+            target = Client.objects.filter(uuid=client).values_list("pk", flat=True).first()
+            if (
+                target is None
+                and client.isascii()
+                and client.isdigit()
+                and len(client) <= 19
+                and int(client) < 2**63
+            ):
+                target = Client.objects.filter(pk=int(client)).values_list("pk", flat=True).first()
+            if target is None:
+                qs = qs.filter(client__hostname__iexact=client)
+            else:
+                qs = qs.filter(client_id=target)
 
         def boundary(value, *, end=False):
             if not value:
@@ -291,8 +398,10 @@ class GrantCreateView(APIView):
         actor = getattr(request, "pmys_actor", request.user.get_username())
         ip = request.META.get("REMOTE_ADDR")
         ua = request.META.get("HTTP_USER_AGENT", "")
+        target = svc.rotation_targets([c])[c.pk]
         g = LapsAccessGrant.objects.create(
             client=c,
+            target_revision=target.access_revision(),
             actor=actor,
             reason=reason,
             ticket=ticket,

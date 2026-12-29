@@ -23,12 +23,8 @@ class TargetPolicyTests(TestCase):
         cls.device = Client.objects.create(uuid="istemci", pmys_device_id="merkez")
         kind = PolicyType.objects.create(name="apply_screensaver_timeout")
         cls.rules = [
-            Policy.objects.create(
-                name=name, policy_type=kind, parameters={"minutes": i + 1}
-            )
-            for i, name in enumerate(
-                ("Kuruluş", "Grup", "Kişi", "Ortak", "İkinci grup")
-            )
+            Policy.objects.create(name=name, policy_type=kind, parameters={"minute": i + 1})
+            for i, name in enumerate(("Kuruluş", "Grup", "Kişi", "Ortak", "İkinci grup"))
         ]
 
     def setUp(self):
@@ -66,18 +62,10 @@ class TargetPolicyTests(TestCase):
 
     def test_inheritance_survives_changes_and_delivers_one_copy_to_the_agent(self):
         org, group, person, shared, second = (p.pk for p in self.rules)
-        self.assertEqual(
-            self.change("organizations", [self.org.pk], [org, shared]), {"updated": 1}
-        )
-        self.assertEqual(
-            self.change("groups", [self.team.pk], [group, shared]), {"updated": 1}
-        )
-        self.assertEqual(
-            self.change("groups", [self.team.pk], [group, shared]), {"updated": 0}
-        )
-        self.assertEqual(
-            self.change("users", [self.person.pk], [person, shared]), {"updated": 1}
-        )
+        self.assertEqual(self.change("organizations", [self.org.pk], [org, shared]), {"updated": 1})
+        self.assertEqual(self.change("groups", [self.team.pk], [group, shared]), {"updated": 1})
+        self.assertEqual(self.change("groups", [self.team.pk], [group, shared]), {"updated": 0})
+        self.assertEqual(self.change("users", [self.person.pk], [person, shared]), {"updated": 1})
         self.change("groups", [self.second.pk], [second, shared])
         self.heartbeat(["ornek"])
         self.assertEqual(self.current(), [org, person, shared])
@@ -102,18 +90,14 @@ class TargetPolicyTests(TestCase):
         self.person.save(update_fields=["organization"])
         self.assertEqual(self.current(), [person])
         self.assertEqual(
-            PolicyAssignment.objects.filter(
-                scope="groups", target_id=self.team.pk
-            ).count(),
+            PolicyAssignment.objects.filter(scope="groups", target_id=self.team.pk).count(),
             2,
         )
         self.heartbeat([])
         self.assertEqual(AgentTask.objects.first().payload["policies"]["user"], [])
 
     @patch("integration.tasks.requests.post")
-    def test_committed_group_add_and_removal_dispatch_once_with_normal_gateway_protocol(
-        self, send
-    ):
+    def test_committed_group_add_and_removal_dispatch_once_with_normal_gateway_protocol(self, send):
         rule = self.rules[0]
         self.team.users.add(self.person)
         self.heartbeat(["ornek"])
@@ -126,9 +110,7 @@ class TargetPolicyTests(TestCase):
             self.change("organizations", [self.org.pk], [rule.pk])
         first = send.call_args.kwargs["json"]
         self.assertEqual(send.call_count, 1)
-        self.assertEqual(
-            (first["device_id"], first["action"]), ("merkez", "apply_policies")
-        )
+        self.assertEqual((first["device_id"], first["action"]), ("merkez", "apply_policies"))
         self.assertEqual(
             first["payload"]["policies"]["user"],
             [
@@ -198,8 +180,6 @@ class TargetPolicyTests(TestCase):
         dispatch(newest.pk)
         dispatch(pending.pk)
         self.assertEqual(send.call_count, 1)
-        self.assertEqual(
-            send.call_args.kwargs["json"]["payload"]["policies"]["user"], []
-        )
+        self.assertEqual(send.call_args.kwargs["json"]["payload"]["policies"]["user"], [])
         pending.refresh_from_db()
         self.assertEqual(pending.status, "superseded")

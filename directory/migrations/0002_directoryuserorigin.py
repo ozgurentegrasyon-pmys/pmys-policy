@@ -8,7 +8,12 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name="DirectoryUserOrigin",
             fields=[
-                ("user", models.OneToOneField(on_delete=models.CASCADE, primary_key=True, serialize=False, to="user.user")),
+                (
+                    "user",
+                    models.OneToOneField(
+                        on_delete=models.CASCADE, primary_key=True, serialize=False, to="user.user"
+                    ),
+                ),
                 ("source", models.CharField(max_length=64)),
             ],
         )

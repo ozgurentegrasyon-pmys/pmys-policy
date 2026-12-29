@@ -11,9 +11,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="policy",
             name="target_groups",
-            field=models.ManyToManyField(
-                blank=True, related_name="policies", to="user.group"
-            ),
+            field=models.ManyToManyField(blank=True, related_name="policies", to="user.group"),
         ),
         migrations.AddField(
             model_name="policy",

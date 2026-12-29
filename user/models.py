@@ -4,10 +4,12 @@ from policy import models as policy_models
 
 class User(models.Model):
     username = models.CharField(max_length=150, unique=True)
-    organization = models.ForeignKey("Organization", related_name="users", on_delete=models.SET_NULL, null=True, blank=True)
+    organization = models.ForeignKey(
+        "Organization", related_name="users", on_delete=models.SET_NULL, null=True, blank=True
+    )
     email = models.EmailField(blank=True)
-    first_name = models.CharField(max_length=30, blank=True)
-    last_name = models.CharField(max_length=30, blank=True)
+    first_name = models.CharField(max_length=150, blank=True)
+    last_name = models.CharField(max_length=150, blank=True)
     policies = models.ManyToManyField(policy_models.Policy, related_name="users", blank=True)
     last_login = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
@@ -30,8 +32,16 @@ class Group(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["name"], condition=models.Q(directory_source=""), name="unique_local_group_name"),
-            models.UniqueConstraint(fields=["directory_source", "directory_key"], condition=~models.Q(directory_source=""), name="unique_directory_group"),
+            models.UniqueConstraint(
+                fields=["name"],
+                condition=models.Q(directory_source=""),
+                name="unique_local_group_name",
+            ),
+            models.UniqueConstraint(
+                fields=["directory_source", "directory_key"],
+                condition=~models.Q(directory_source=""),
+                name="unique_directory_group",
+            ),
         ]
 
     def __str__(self):
@@ -47,8 +57,16 @@ class Organization(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["name"], condition=models.Q(directory_source=""), name="unique_local_organization_name"),
-            models.UniqueConstraint(fields=["directory_source", "directory_key"], condition=~models.Q(directory_source=""), name="unique_directory_organization"),
+            models.UniqueConstraint(
+                fields=["name"],
+                condition=models.Q(directory_source=""),
+                name="unique_local_organization_name",
+            ),
+            models.UniqueConstraint(
+                fields=["directory_source", "directory_key"],
+                condition=~models.Q(directory_source=""),
+                name="unique_directory_organization",
+            ),
         ]
 
     def __str__(self):

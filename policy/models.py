@@ -16,7 +16,9 @@ class Policy(models.Model):
     name = models.CharField(max_length=255, unique=True)
     description = models.TextField(blank=True)
     target_groups = models.ManyToManyField("user.Group", related_name="policies", blank=True)
-    target_organizations = models.ManyToManyField("user.Organization", related_name="policies", blank=True)
+    target_organizations = models.ManyToManyField(
+        "user.Organization", related_name="policies", blank=True
+    )
     policy_type = models.ForeignKey(PolicyType, related_name="policies", on_delete=models.CASCADE)
     parameters = models.JSONField(blank=True, default=dict)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -32,9 +34,15 @@ class PolicyAssignment(models.Model):
     action = models.CharField(max_length=32, default="policy_assigned")
     policy_name = models.CharField(max_length=255, blank=True)
     policy_type_name = models.CharField(max_length=100, blank=True)
-    policy = models.ForeignKey(Policy, related_name="assignments", on_delete=models.SET_NULL, null=True, blank=True)
+    policy = models.ForeignKey(
+        Policy, related_name="assignments", on_delete=models.SET_NULL, null=True, blank=True
+    )
     assigned_to = models.ForeignKey(
-        "user.User", related_name="policy_assignments", on_delete=models.SET_NULL, blank=True, null=True
+        "user.User",
+        related_name="policy_assignments",
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
     )
     created_at = models.DateTimeField(auto_now_add=True)
 

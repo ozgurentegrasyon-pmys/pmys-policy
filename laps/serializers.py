@@ -1,18 +1,32 @@
-import re
+import hashlib
+import json
 
 from django.db import transaction
+from django.forms.models import model_to_dict
 from rest_framework import serializers
 from client.models import Client
+from .compatibility import ACCOUNT, rotation_problem
 from .models import LapsPolicy, LapsAssignment, LapsAccessLog
 
 
 def validate_account(value):
-    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]{0,31}", value):
+    if not ACCOUNT.fullmatch(value):
         raise serializers.ValidationError("Geçerli bir yerel hesap adı girin.")
     return value
 
 
+def policy_revision(policy):
+    snapshot = json.dumps(model_to_dict(policy), sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(snapshot.encode()).hexdigest()
+
+
 class LapsPolicySerializer(serializers.ModelSerializer):
+    revision = serializers.SerializerMethodField()
+    rotation_blocker = serializers.SerializerMethodField()
+
+    def get_rotation_blocker(self, policy):
+        return rotation_problem(policy, policy.account_name)
+
     length = serializers.IntegerField(required=False, min_value=16, max_value=128)
     rotation_days = serializers.IntegerField(required=False, min_value=0, max_value=3650)
     view_ttl_seconds = serializers.IntegerField(required=False, min_value=1, max_value=300)
@@ -22,6 +36,9 @@ class LapsPolicySerializer(serializers.ModelSerializer):
         allow_empty=True,
     )
 
+    def get_revision(self, policy):
+        return policy_revision(policy)
+
     def validate(self, values):
         def option(name):
             if name in values:
@@ -30,7 +47,14 @@ class LapsPolicySerializer(serializers.ModelSerializer):
                 return getattr(self.instance, name)
             return LapsPolicy._meta.get_field(name).get_default()
 
+        if self.instance and set(values) <= {"disabled", "is_default"} and values.get("disabled"):
+            values["is_default"] = False
+            return values
         validate_account(option("account_name"))
+        if not 16 <= option("length") <= 128:
+            raise serializers.ValidationError(
+                "Parola uzunluğunu 16 ile 128 karakter arasında belirleyin."
+            )
         if not any(option("use_" + name) for name in ("upper", "lower", "digits", "symbols")):
             raise serializers.ValidationError("En az bir karakter türü seçin.")
         if option("rename_admin") or option("post_auth_action") != "none":
@@ -39,7 +63,7 @@ class LapsPolicySerializer(serializers.ModelSerializer):
             )
         if option("backup_directory") != "db" or option("allow_plaintext_backup"):
             raise serializers.ValidationError("Parolalar yalnızca sunucuda şifreli saklanabilir.")
-        if option("rotate_on_unlock") or option("post_auth_action") == "reset":
+        if option("rotate_on_unlock"):
             raise serializers.ValidationError(
                 "Bu yenileme tetikleyicisi ajan tarafından desteklenmiyor."
             )
@@ -70,6 +94,10 @@ class LapsAssignmentSerializer(serializers.ModelSerializer):
     def validate(self, values):
         if values["policy"].disabled:
             raise serializers.ValidationError("Devre dışı bir politika atanamaz.")
+        policy = values["policy"]
+        issue = rotation_problem(policy, values["account_name_override"] or policy.account_name)
+        if issue and values.get("enabled", True):
+            raise serializers.ValidationError({"detail": issue})
         if values["account_name_override"]:
             validate_account(values["account_name_override"])
         if (
@@ -101,6 +129,7 @@ class ClientLiteSerializer(serializers.ModelSerializer):
     expires_at = serializers.DateTimeField(read_only=True, allow_null=True)
     rotation_status = serializers.CharField(read_only=True, allow_null=True)
     rotation_error = serializers.CharField(read_only=True, allow_null=True)
+    rotation_blocker = serializers.CharField(read_only=True, allow_blank=True)
 
     class Meta:
         model = Client
@@ -117,6 +146,7 @@ class ClientLiteSerializer(serializers.ModelSerializer):
             "expires_at",
             "rotation_status",
             "rotation_error",
+            "rotation_blocker",
         ]
 
     def get_last_seen(self, obj: Client):

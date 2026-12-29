@@ -7,3 +7,11 @@ __pycache__/
 staticfiles/
 .pytest_cache/
 .coverage
+.mypy_cache/
+.ruff_cache/
+*.tmp
+*.bak
+*.orig
+*.swp
+*~
+.DS_Store

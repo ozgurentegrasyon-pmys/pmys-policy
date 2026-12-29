@@ -90,9 +90,7 @@ class PolicyIntegrationTests(TestCase):
         data = {"device_id": "device-1", "telemetry": {"logged_in_users": ["member"]}}
         self.assertEqual(self.post(url, data).status_code, 200)
         self.device.refresh_from_db()
-        self.assertEqual(
-            desired_policies(self.device)["policies"]["user"][0]["username"], "member"
-        )
+        self.assertEqual(desired_policies(self.device)["policies"]["user"][0]["username"], "member")
         person.username = "new-name"
         person.save()
         self.assertEqual(desired_policies(self.device)["policies"]["user"], [])
@@ -101,7 +99,9 @@ class PolicyIntegrationTests(TestCase):
         data["telemetry"]["logged_in_users"] = ["new-name"]
         self.assertEqual(self.post(url, data).status_code, 200)
         self.device.refresh_from_db()
-        self.assertEqual(desired_policies(self.device)["policies"]["user"][0]["username"], "new-name")
+        self.assertEqual(
+            desired_policies(self.device)["policies"]["user"][0]["username"], "new-name"
+        )
 
     def test_initial_seed_is_idempotent_and_complete(self):
         self.assertEqual(PolicyType.objects.count(), 128)
@@ -220,7 +220,9 @@ class PolicyIntegrationTests(TestCase):
         post.return_value = Mock(status_code=200)
         post.return_value.json.return_value = {"id": "central-policy-task", "status": "pending"}
         with self.captureOnCommitCallbacks(execute=True):
-            self.device.policies.add(Policy.objects.filter(policy_type__name__in=SUPPORTED).order_by("pk").first())
+            self.device.policies.add(
+                Policy.objects.filter(policy_type__name__in=SUPPORTED).order_by("pk").first()
+            )
         task = AgentTask.objects.get()
         self.assertEqual(post.call_args.kwargs["json"]["device_id"], "device-1")
         self.assertEqual(post.call_args.kwargs["json"]["module"], "policy")
@@ -297,13 +299,24 @@ class PolicyIntegrationTests(TestCase):
         self.assertEqual(LapsSecretHistory.objects.count(), 1)
 
     def test_rotating_renamed_account_does_not_recreate_original_account(self):
-        LapsPolicy.objects.create(
+        policy = LapsPolicy.objects.create(
             name="Renamed admin",
             account_name="Administrator",
             rename_admin=True,
             rename_admin_to="localadmin",
         )
-        first = rotate_now(self.device.pk)
+        with self.assertRaisesMessage(ValueError, "hesap adını değiştiremiyor"):
+            rotate_now(self.device.pk)
+        self.assertFalse(AgentTask.objects.exists())
+        first = AgentTask.objects.create(
+            client=self.device,
+            action="set_local_admin_password",
+            payload={
+                "policy_id": policy.pk,
+                "account": "Administrator",
+                "rename": {"enabled": True, "new_name": "localadmin"},
+            },
+        )
         data = self.result_payload(first)
         data["result"]["account"] = "localadmin"
         self.post("/internal/agent/result", data)

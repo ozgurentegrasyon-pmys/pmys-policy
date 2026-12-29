@@ -7,13 +7,27 @@ from django.http import HttpResponse
 from rest_framework.exceptions import ValidationError
 from user.models import User
 from .sync import full_sync
-from .write import Directory, DirectoryConflict, checked_uid, editing, parent_dn
+from .revision import entry_revision, for_display, verify_revision
+from .write import (
+    Directory,
+    DirectoryConflict,
+    check_group_members,
+    checked_uid,
+    editing,
+    parent_dn,
+    set_directory_password,
+)
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from . import exporters
 from . import services as svc
-from .serializers import ValidateRequestSerializer, ApplyRequestSerializer, ImportPayloadSerializer, ImportUserSerializer
+from .serializers import (
+    ValidateRequestSerializer,
+    ApplyRequestSerializer,
+    ImportPayloadSerializer,
+    ImportUserSerializer,
+)
 from .services_import import compute_plan, apply_plan, preview
 from .files import invalid, read_file, normalize_payload
 from .signer import sign_plan, unsign_plan
@@ -51,12 +65,32 @@ def _find_scope(tree_data: dict, kind: str, dn: str | None) -> Tuple[dict | None
     return (None, None)
 
 
-class TreeView(APIView):
+class DirectoryView(APIView):
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if request.method in ("POST", "PUT", "DELETE") and not isinstance(request.data, dict):
+            invalid("Dizin kaydı için geçerli bir nesne gönderin.")
+
+
+def current_entry(request, directory, b64dn, kind):
+    entry = directory.require(b64d(b64dn), kind)
+    verify_revision(request.data, entry_revision(entry))
+    return entry
+
+
+class TreeView(DirectoryView):
     def get(self, request):
-        return Response(svc.load_tree())
+        tree = svc.load_tree(with_identity=True)
+        organizations = []
+        for item in tree["organizations"]:
+            org = for_display(item)
+            for key in ("groups", "users"):
+                org[key] = [for_display(entry) for entry in item[key]]
+            organizations.append(org)
+        return Response({**tree, "organizations": organizations})
 
 
-class OrganizationsView(APIView):
+class OrganizationsView(DirectoryView):
     def post(self, request):
         name = _container_name(request.data, "organization")
         with editing() as undo:
@@ -66,12 +100,16 @@ class OrganizationsView(APIView):
         return Response({"dn": dn}, status=201)
 
 
-class OrganizationDetailView(APIView):
+class OrganizationDetailView(DirectoryView):
     def put(self, request, b64dn: str):
         with editing() as undo:
             directory = Directory()
-            entry = directory.require(b64d(b64dn), "organization")
-            dn = svc.update_organization(entry["dn"], _container_name(request.data, "organization", False), request.data.get("description"))
+            entry = current_entry(request, directory, b64dn, "organization")
+            dn = svc.update_organization(
+                entry["dn"],
+                _container_name(request.data, "organization", False),
+                request.data.get("description"),
+            )
             undo.callback(svc.update_organization, dn, entry["name"], entry["description"])
             full_sync()
         return Response({"ok": True, "dn": dn})
@@ -79,13 +117,13 @@ class OrganizationDetailView(APIView):
     def delete(self, request, b64dn: str):
         with editing():
             directory = Directory()
-            entry = directory.require(b64d(b64dn), "organization")
+            entry = current_entry(request, directory, b64dn, "organization")
+            full_sync(organizations=directory.without(entry))
             svc.delete_organization(entry["dn"])
-            full_sync()
         return Response(status=204)
 
 
-class GroupsView(APIView):
+class GroupsView(DirectoryView):
     def post(self, request):
         with editing() as undo:
             directory = Directory()
@@ -97,30 +135,36 @@ class GroupsView(APIView):
         return Response({"dn": dn}, status=201)
 
 
-class GroupDetailView(APIView):
+class GroupDetailView(DirectoryView):
     def put(self, request, b64dn: str):
         with editing() as undo:
             directory = Directory()
-            entry = directory.require(b64d(b64dn), "group")
+            entry = current_entry(request, directory, b64dn, "group")
             old_parent = parent_dn(entry["dn"])
             org = directory.require(request.data.get("organizationDn", old_parent), "organization")
-            dn = svc.update_group(entry["dn"], _container_name(request.data, "group", False), request.data.get("description"), org["dn"])
+            dn = svc.update_group(
+                entry["dn"],
+                _container_name(request.data, "group", False),
+                request.data.get("description"),
+                org["dn"],
+            )
             undo.callback(svc.update_group, dn, entry["name"], entry["description"], old_parent)
             full_sync()
         return Response({"ok": True, "dn": dn})
 
     def delete(self, request, b64dn: str):
         with editing():
-            entry = Directory().require(b64d(b64dn), "group")
-            placeholder = svc.SEED_MEMBER_DN or f"cn=placeholder,{parent_dn(entry['dn'])}"
-            if entry["memberUids"] or any(dn.casefold() != placeholder.casefold() for dn in entry["members"]):
-                raise DirectoryConflict("Grubun üyelerini önce taşıyın.")
+            directory = Directory()
+            entry = current_entry(request, directory, b64dn, "group")
+            check_group_members(entry)
+            full_sync(organizations=directory.without(entry))
             svc.delete_group(entry["dn"])
-            full_sync()
         return Response(status=204)
 
 
 def _container_name(data, kind, required=True):
+    if "description" in data and not isinstance(data["description"], str):
+        invalid("Açıklama metin olmalıdır.")
     if not required and "name" not in data:
         return None
     name = data.get("name")
@@ -138,7 +182,7 @@ def _user_fields(data):
     return form.validated_data
 
 
-class UsersView(APIView):
+class UsersView(DirectoryView):
     def post(self, request):
         data = request.data
         user = _user_fields(data.get("user") or {})
@@ -148,65 +192,102 @@ class UsersView(APIView):
         with editing() as undo:
             directory = Directory()
             org = directory.require(data.get("organizationDn"), "organization")["dn"]
-            if user["uid"].casefold() in directory.users or User.objects.filter(username__iexact=user["uid"]).exists():
-                raise DirectoryConflict("Bu kullanıcı adı kullanılıyor. Mevcut kullanıcının Politika kaydını düzenleyin.")
+            if (
+                user["uid"].casefold() in directory.users
+                or User.objects.filter(username__iexact=user["uid"]).exists()
+            ):
+                raise DirectoryConflict(
+                    "Bu kullanıcı adı kullanılıyor. Mevcut kullanıcının Politika kaydını düzenleyin."
+                )
             groups = directory.group_dns(data.get("groupDns", []))
-            primary = directory.require(data["groupDn"], "group")["dn"] if data.get("groupDn") else None
+            primary = (
+                directory.require(data["groupDn"], "group")["dn"] if data.get("groupDn") else None
+            )
             if primary and parent_dn(primary).casefold() != org.casefold():
                 raise ValidationError({"groupDn": "Birincil grup seçilen kuruluşta olmalıdır."})
             if not primary:
-                primary = next((g for g in groups if parent_dn(g).casefold() == org.casefold()), None)
+                primary = next(
+                    (g for g in groups if parent_dn(g).casefold() == org.casefold()), None
+                )
             dn = svc.create_user(org, user, primary_group_dn=primary)
             undo.callback(svc.delete_user, dn)
             for group in groups:
                 if group != primary:
                     svc.add_membership(dn, group, user["uid"])
             full_sync()
-        return Response({"dn": dn}, status=201)
+        result = {"dn": dn}
+        if user.get("userPassword"):
+            result["password_set"] = True
+        return Response(result, status=201)
 
 
-class UserDetailView(APIView):
+class UserDetailView(DirectoryView):
     def put(self, request, b64dn: str):
-        data = request.data.copy()
-        data.update(_user_fields(request.data))
+        data = _user_fields(request.data)
+        if "organizationDn" in request.data:
+            data["organizationDn"] = request.data["organizationDn"]
         with editing() as undo:
             directory = Directory()
-            entry = directory.require(b64d(b64dn), "user")
+            entry = current_entry(request, directory, b64dn, "user")
             requested_org = data.get("organizationDn", directory.organization_of(entry)["dn"])
             org = directory.require(requested_org, "organization")
             groups = directory.group_dns(data["groupDns"]) if "groupDns" in data else None
-            fields = {k: data[k] for k in ("isActive", "givenName", "sn", "mail", "phone", "uidNumber", "gidNumber", "homeDirectory", "loginShell") if k in data}
+            fields = {
+                k: data[k]
+                for k in (
+                    "isActive",
+                    "givenName",
+                    "sn",
+                    "mail",
+                    "phone",
+                    "uidNumber",
+                    "gidNumber",
+                    "homeDirectory",
+                    "loginShell",
+                )
+                if k in data
+            }
             uid = data.get("uid", entry["uid"])
-            if uid != entry["uid"] and User.objects.filter(username__iexact=uid).exclude(username=entry["uid"]).exists():
+            if (
+                uid != entry["uid"]
+                and User.objects.filter(username__iexact=uid)
+                .exclude(username=entry["uid"])
+                .exists()
+            ):
                 raise DirectoryConflict("Bu kullanıcı adı Politika’da kullanılıyor.")
             dn = directory.edited_user(undo, entry, uid, org["dn"], groups, fields)
             full_sync()
+            result = {"ok": True, "dn": dn}
             if data.get("userPassword"):
-                svc.update_user(dn, {"userPassword": data["userPassword"]})
-        return Response({"ok": True, "dn": dn})
+                set_directory_password(dn, data["userPassword"])
+                result["password_set"] = True
+        return Response(result)
 
     def delete(self, request, b64dn: str):
         with editing():
-            entry = Directory().require(b64d(b64dn), "user")
+            directory = Directory()
+            entry = current_entry(request, directory, b64dn, "user")
+            full_sync(organizations=directory.without(entry))
             svc.delete_user(entry["dn"])
-            full_sync()
         return Response(status=204)
 
 
-class UserMoveView(APIView):
+class UserMoveView(DirectoryView):
     def post(self, request, b64dn: str):
         with editing() as undo:
             directory = Directory()
-            entry = directory.require(b64d(b64dn), "user")
+            entry = current_entry(request, directory, b64dn, "user")
             group = directory.require(request.data.get("toGroupDn"), "group")["dn"]
             memberships = directory.membership(entry) - {parent_dn(entry["dn"])}
             memberships.add(group)
-            dn = directory.edited_user(undo, entry, entry["uid"], parent_dn(group), memberships, {}, preferred_parent=group)
+            dn = directory.edited_user(
+                undo, entry, entry["uid"], parent_dn(group), memberships, {}, preferred_parent=group
+            )
             full_sync()
         return Response({"ok": True, "dn": dn})
 
 
-class UserActiveView(APIView):
+class UserActiveView(DirectoryView):
     def post(self, request, b64dn: str):
         active = request.data.get("active")
         if request.data.get("method") not in (None, "shadow", "ppolicy"):
@@ -214,14 +295,16 @@ class UserActiveView(APIView):
         if not isinstance(active, bool):
             raise ValidationError({"active": "Geçerli bir hesap durumu seçin."})
         with editing() as undo:
-            entry = Directory().require(b64d(b64dn), "user")
+            entry = current_entry(request, Directory(), b64dn, "user")
             svc.set_user_active(entry["dn"], active, method=request.data.get("method"))
-            undo.callback(svc.set_user_active, entry["dn"], entry["isActive"], request.data.get("method"))
+            undo.callback(
+                svc.set_user_active, entry["dn"], entry["isActive"], request.data.get("method")
+            )
             full_sync()
         return Response({"ok": True})
 
 
-class ExportView(APIView):
+class ExportView(DirectoryView):
     renderer_classes = (JSONRenderer,)
 
     def _detect_format(self, request, kwargs):
@@ -320,29 +403,33 @@ def _payload(request, data):
     return normalize_payload(payload)
 
 
-class ImportUploadView(APIView):
+class ImportUploadView(DirectoryView):
     def post(self, request):
         payload = _payload(request, request.data)
         job = sign_plan({"actor": _actor(request), "purpose": "upload", "payload": payload})
         return Response({"jobId": job}, status=201)
 
 
-class ImportValidateView(APIView):
+class ImportValidateView(DirectoryView):
     def post(self, request):
         form = ValidateRequestSerializer(data=request.data)
         form.is_valid(raise_exception=True)
         data = form.validated_data
         payload = ImportPayloadSerializer(data=_payload(request, data))
         if not payload.is_valid():
-            invalid("Dosyadaki kayıtları kontrol edin. Kuruluş, grup, kullanıcı adları ve numaraları geçerli olmalıdır.")
+            invalid(
+                "Dosyadaki kayıtları kontrol edin. Kuruluş, grup, kullanıcı adları ve numaraları geçerli olmalıdır."
+            )
         plan = compute_plan(payload.validated_data, Directory(), data.get("options", {}))
         result = preview(plan)
         if result["canApply"]:
-            result["applyToken"] = sign_plan({"actor": _actor(request), "purpose": "apply", "plan": plan})
+            result["applyToken"] = sign_plan(
+                {"actor": _actor(request), "purpose": "apply", "plan": plan}
+            )
         return Response(result)
 
 
-class ImportApplyView(APIView):
+class ImportApplyView(DirectoryView):
     def post(self, request):
         form = ApplyRequestSerializer(data=request.data)
         form.is_valid(raise_exception=True)
@@ -352,10 +439,12 @@ class ImportApplyView(APIView):
         with editing() as undo:
             results = apply_plan(plan, Directory(), undo)
             full_sync()
-        return Response({"results": results, "summary": {"succeeded": len(results), "failed": 0, "skipped": 0}})
+        return Response(
+            {"results": results, "summary": {"succeeded": len(results), "failed": 0, "skipped": 0}}
+        )
 
 
-class NextIdsView(APIView):
+class NextIdsView(DirectoryView):
     def get(self, request):
         org_dn = request.query_params.get("orgDn")
         group_dn = request.query_params.get("groupDn")

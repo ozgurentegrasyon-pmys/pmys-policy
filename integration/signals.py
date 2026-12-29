@@ -40,51 +40,68 @@ def organization_clients(ids):
 def check_assignment(sender, instance, action, pk_set, **kwargs):
     if action != "pre_add" or not pk_set:
         return
+    if sender is Client.policies.through:
+        if isinstance(instance, Client):
+            policies = Policy.objects.filter(pk__in=pk_set).select_related("policy_type")
+            clients = [instance]
+        else:
+            policies = [instance]
+            clients = Client.objects.filter(pk__in=pk_set)
+        for device in clients:
+            if device.supported_policy_types is not None:
+                for policy in policies:
+                    if policy.policy_type.name not in device.supported_policy_types:
+                        raise ValidationError(
+                            {
+                                "detail": f"{device} ajanı bu politikayı desteklemiyor: {policy.name}."
+                            }
+                        )
     ids = [instance.pk] if isinstance(instance, Policy) else pk_set
-    for policy in Policy.objects.filter(pk__in=ids).only("name", "parameters"):
-        warning = assignment_warning(policy.parameters)
+    for policy in Policy.objects.filter(pk__in=ids).select_related("policy_type"):
+        warning = assignment_warning(policy.parameters, policy.policy_type.name)
         if warning:
             raise ValidationError({"detail": f"{policy.name} · {warning}"})
 
 
+def record_client_links(links, adding):
+    records = [
+        ClientLog(
+            client=client,
+            action="policy_assigned" if adding else "policy_removed",
+            details={
+                "policy_id": policy.pk,
+                "policy_name": policy.name,
+                "message": f"{policy.name} atandı." if adding else f"{policy.name} kaldırıldı.",
+            },
+        )
+        for client, policy in links
+    ]
+    ClientLog.objects.bulk_create(records)
+    return {record.client_id for record in records}
+
+
 @receiver(m2m_changed, sender=Client.policies.through)
 def client_policies_changed(sender, instance, action, reverse, pk_set, **kwargs):
-    if reverse or action not in {"post_add", "post_remove", "post_clear"}:
-        return
-    event = "policy_assigned" if action == "post_add" else "policy_removed"
-    if pk_set:
-        for policy in Policy.objects.filter(pk__in=pk_set):
-            message = (
-                f"{policy.name} atandı."
-                if action == "post_add"
-                else f"{policy.name} kaldırıldı."
-            )
-            ClientLog.objects.create(
-                client=instance,
-                action=event,
-                details={"policy_name": policy.name, "message": message},
-            )
-    elif action == "post_clear":
-        ClientLog.objects.create(
-            client=instance,
-            action=event,
-            details={"message": "Tüm istemci politikaları kaldırıldı."},
-        )
-    refresh_clients(Client.objects.filter(pk=instance.pk))
-
-
-
-@receiver(m2m_changed, sender=User.policies.through)
-@receiver(m2m_changed, sender=Policy.target_groups.through)
-@receiver(m2m_changed, sender=Policy.target_organizations.through)
-def record_assignment(sender, instance, action, reverse, pk_set, **kwargs):
     if action not in {"post_add", "pre_remove", "pre_clear"}:
         return
-    scope, target_model, relation = {
-        User.policies.through: ("users", User, "users"),
-        Policy.target_groups.through: ("groups", Group, "target_groups"),
-        Policy.target_organizations.through: ("organizations", Organization, "target_organizations"),
-    }[sender]
+    related = instance.clients if reverse else instance.policies
+    rows = related.all()
+    if pk_set is not None:
+        rows = rows.filter(pk__in=pk_set)
+    links = ((row, instance) if reverse else (instance, row) for row in rows.order_by("pk"))
+    client_ids = record_client_links(links, adding=action == "post_add")
+    if client_ids:
+        refresh_clients(Client.objects.filter(pk__in=client_ids))
+
+
+TARGETS = {
+    User.policies.through: ("users", User, "users"),
+    Policy.target_groups.through: ("groups", Group, "target_groups"),
+    Policy.target_organizations.through: ("organizations", Organization, "target_organizations"),
+}
+
+
+def record_target_links(instance, relation, scope, adding, pk_set=None, deleting=False):
     by_policy = isinstance(instance, Policy)
     related = getattr(instance, relation) if by_policy else instance.policies
     rows = related.all()
@@ -95,13 +112,30 @@ def record_assignment(sender, instance, action, reverse, pk_set, **kwargs):
     changes = []
     for record in rows.order_by("pk"):
         policy, target = (instance, record) if by_policy else (record, instance)
-        changes.append(PolicyAssignment(
-            policy=policy, policy_name=policy.name, policy_type_name=policy.policy_type.name,
-            assigned_to=target if target_model is User else None,
-            scope=scope, target_id=target.pk, target_name=str(target),
-            action="policy_assigned" if action == "post_add" else "policy_removed",
-        ))
+        changes.append(
+            PolicyAssignment(
+                policy=None if deleting and by_policy else policy,
+                policy_name=policy.name,
+                policy_type_name=policy.policy_type.name,
+                assigned_to=target
+                if isinstance(target, User) and (not deleting or by_policy)
+                else None,
+                scope=scope,
+                target_id=target.pk,
+                target_name=str(target),
+                action="policy_assigned" if adding else "policy_removed",
+            )
+        )
     PolicyAssignment.objects.bulk_create(changes)
+
+
+@receiver(m2m_changed, sender=User.policies.through)
+@receiver(m2m_changed, sender=Policy.target_groups.through)
+@receiver(m2m_changed, sender=Policy.target_organizations.through)
+def record_assignment(sender, instance, action, reverse, pk_set, **kwargs):
+    if action in {"post_add", "pre_remove", "pre_clear"}:
+        scope, _, relation = TARGETS[sender]
+        record_target_links(instance, relation, scope, action == "post_add", pk_set)
 
 
 @receiver(m2m_changed, sender=User.policies.through)
@@ -121,11 +155,7 @@ def members_changed(sender, instance, action, reverse, pk_set, **kwargs):
         if reverse:
             ids = [instance.pk]
         else:
-            ids = (
-                instance.users.values_list("pk", flat=True)
-                if pk_set is None
-                else pk_set
-            )
+            ids = instance.users.values_list("pk", flat=True) if pk_set is None else pk_set
         refresh_clients(Client.objects.filter(users_logged_in__in=ids))
 
 
@@ -174,9 +204,7 @@ def clients_using_policy(policy):
         | Q(users_logged_in__policies=policy)
         | Q(users_logged_in__groups__policies=policy)
     )
-    return Client.objects.filter(scope) | organization_clients(
-        policy.target_organizations.all()
-    )
+    return Client.objects.filter(scope) | organization_clients(policy.target_organizations.all())
 
 
 @receiver(pre_delete, sender=Policy)
@@ -184,7 +212,11 @@ def clients_using_policy(policy):
 @receiver(pre_delete, sender=Organization)
 @receiver(pre_delete, sender=User)
 def target_deleted(sender, instance, **kwargs):
+    for scope, target_model, relation in TARGETS.values():
+        if sender in (Policy, target_model):
+            record_target_links(instance, relation, scope, adding=False, deleting=True)
     if sender is Policy:
+        record_client_links(((client, instance) for client in instance.clients.all()), adding=False)
         clients = clients_using_policy(instance)
     elif sender is Group:
         clients = Client.objects.filter(users_logged_in__groups=instance)

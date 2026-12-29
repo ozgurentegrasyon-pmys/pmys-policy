@@ -45,7 +45,7 @@ class LapsPolicy(models.Model):
 class LapsAssignment(models.Model):
     TARGET_CHOICES = (("client", "Client"), ("group", "Group"), ("org", "Organization"))
     target_type = models.CharField(max_length=10, choices=TARGET_CHOICES)
-    target_id = models.CharField(max_length=128)
+    target_id = models.CharField(max_length=512)
     policy = models.ForeignKey(LapsPolicy, on_delete=models.CASCADE, related_name="assignments")
     account_name_override = models.CharField(max_length=120, blank=True, default="")
     enabled = models.BooleanField(default=True)
@@ -133,6 +133,7 @@ class LapsAccessGrant(models.Model):
         return _uuid.uuid4().hex
 
     token = models.CharField(max_length=64, unique=True, default=generate_token)
+    target_revision = models.CharField(max_length=64, blank=True, default="")
     actor = models.CharField(max_length=120, blank=True, default="")
     reason = models.TextField(blank=True, default="")
     ticket = models.CharField(max_length=120, blank=True, default="")

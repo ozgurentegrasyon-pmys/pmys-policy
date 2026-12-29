@@ -14,17 +14,22 @@ class CatalogDefaultsTests(TestCase):
     def setUp(self):
         seed = json.loads((Path(__file__).parent / "fixtures/policy_seed.json").read_text())
         self.defaults = {
-            row["pk"]: row["fields"]["parameters"] for row in seed
+            row["pk"]: row["fields"]["parameters"]
+            for row in seed
             if row["model"] == "policy.policy" and row["pk"] in (191, 194)
         }
         kind = PolicyType.objects.create(pk=67, name="check_package_pinning")
         self.pin = Policy.objects.create(
-            pk=191, name="Paket Sürüm Sabitleme", policy_type=kind,
+            pk=191,
+            name="Paket Sürüm Sabitleme",
+            policy_type=kind,
             parameters={"package": "htop", "version": "3.0.5-7"},
         )
         kind = PolicyType.objects.create(pk=216, name="check_shared_directory_permissions")
         self.shared = Policy.objects.create(
-            pk=194, name="Paylaşılan Dizinlerin İzinleri", policy_type=kind,
+            pk=194,
+            name="Paylaşılan Dizinlerin İzinleri",
+            policy_type=kind,
             parameters={**self.defaults[194], "permissions": "644"},
         )
 

@@ -4,7 +4,11 @@ import os
 from typing import Dict, Optional
 from django.conf import settings
 from ldap3 import BASE, SUBTREE as LDAP_SUBTREE, LEVEL as LDAP_LEVEL
-from ldap3.core.exceptions import LDAPAttributeError
+from ldap3.core.exceptions import (
+    LDAPAttributeError,
+    LDAPCommunicationError,
+    LDAPResponseTimeoutError,
+)
 from ldap3.utils.conv import escape_filter_chars
 from ldap3.utils.dn import escape_rdn, safe_dn, safe_rdn
 from .ldap_client import LDAPUnavailable, ldap_conn
@@ -15,6 +19,7 @@ BASE_DN = CFG["BASE_DN"]
 ORG_BASE_OU = CFG.get("ORG_BASE_OU") or ""
 GROUP_SCHEMA = CFG["GROUP_SCHEMA"]
 LOCK_METHOD = CFG["LOCK_METHOD"]
+LDAP_PAGE_SIZE = 250
 SEED_MEMBER_DN = CFG.get("BIND_DN")
 
 
@@ -53,18 +58,42 @@ def _attr(entry, key, default=None):
         return default
 
 
+def _paged_entries(connection, *args, **query):
+    entries = []
+    seen_dns = set()
+    cookie = None
+    while True:
+        connection.search(*args, **query, paged_size=LDAP_PAGE_SIZE, paged_cookie=cookie)
+        result = connection.result
+        if not result or result.get("result") != 0:
+            raise LDAPUnavailable()
+        for entry in connection.entries:
+            dn = getattr(entry, "entry_dn", None)
+            if dn is not None:
+                key = dn.casefold()
+                if key in seen_dns:
+                    raise LDAPUnavailable(
+                        "Dizin kaydı birden fazla kez döndü. Eşitleme durduruldu."
+                    )
+                seen_dns.add(key)
+            entries.append(entry)
+        controls = result.get("controls") or {}
+        cookie = controls.get("1.2.840.113556.1.4.319", {}).get("value", {}).get("cookie")
+        if not cookie:
+            return entries
+
+
 def load_tree(with_identity=False) -> Dict:
     with ldap_conn() as c:
-        c.search(
+        organizations = _paged_entries(
+            c,
             search_base=org_container_base(),
             search_scope=LDAP_LEVEL,
             search_filter="(objectClass=organizationalUnit)",
             attributes=["ou", "description"] + (["entryUUID"] if with_identity else []),
         )
-        if c.result["result"] != 0:
-            raise LDAPUnavailable()
         orgs = []
-        for o in c.entries:
+        for o in organizations:
             o_dn = o.entry_dn
             o_name = _attr(o, "ou", "")
             o_desc = _attr(o, "description", "")
@@ -74,30 +103,41 @@ def load_tree(with_identity=False) -> Dict:
                 group_filter = "(objectClass=groupOfNames)"
             else:
                 group_filter = "(objectClass=posixGroup)"
-            c.search(
+            group_entries = _paged_entries(
+                c,
                 search_base=o_dn,
                 search_scope=LDAP_LEVEL,
                 search_filter=group_filter,
-                attributes=["cn", "description", "member", "memberUid", "gidNumber"] + (["entryUUID"] if with_identity else []),
+                attributes=["cn", "description", "member", "memberUid", "gidNumber", "objectClass"]
+                + (["entryUUID"] if with_identity else []),
             )
-            if c.result["result"] != 0:
-                raise LDAPUnavailable()
             groups = []
-            for g in c.entries:
+            for g in group_entries:
                 g_dn = g.entry_dn
                 g_name = _attr(g, "cn", "")
                 g_desc = _attr(g, "description", "")
                 members = g.entry_attributes_as_dict.get("member", []) or []
                 member_uids = g.entry_attributes_as_dict.get("memberUid", []) or []
+                classes = {
+                    value.casefold() for value in g.entry_attributes_as_dict.get("objectClass", [])
+                }
+                group_classes = [
+                    name for name in ("groupOfNames", "posixGroup") if name.casefold() in classes
+                ]
                 groups.append(
                     {
                         "dn": g_dn,
-                        **({"entryUUID": str(_attr(g, "entryUUID", "") or "")} if with_identity else {}),
+                        **(
+                            {"entryUUID": str(_attr(g, "entryUUID", "") or "")}
+                            if with_identity
+                            else {}
+                        ),
                         "name": g_name,
                         "gidNumber": _attr(g, "gidNumber"),
                         "description": g_desc,
                         "members": members,
                         "memberUids": member_uids,
+                        **({"groupClasses": group_classes} if group_classes else {}),
                     }
                 )
             base_attrs = [
@@ -116,7 +156,8 @@ def load_tree(with_identity=False) -> Dict:
             lock_attr = "shadowExpire" if LOCK_METHOD == "shadow" else "pwdAccountLockedTime"
 
             def _search_users(attrs):
-                c.search(
+                return _paged_entries(
+                    c,
                     search_base=o_dn,
                     search_scope=LDAP_SUBTREE,
                     search_filter="(&(objectClass=inetOrgPerson)(objectClass=posixAccount))",
@@ -124,24 +165,20 @@ def load_tree(with_identity=False) -> Dict:
                 )
 
             try:
-                _search_users(base_attrs + [lock_attr])
+                user_entries = _search_users(base_attrs + [lock_attr])
             except LDAPAttributeError:
-                _search_users(base_attrs)
-            if c.result["result"] != 0:
-                raise LDAPUnavailable()
+                user_entries = _search_users(base_attrs)
             users = []
-            for u in c.entries:
-                user_groups = []
-                for g in groups:
-                    if u.entry_dn in (g["members"] or []):
-                        user_groups.append(g["name"])
-                    elif _attr(u, "uid") and _attr(u, "uid") in (g["memberUids"] or []):
-                        user_groups.append(g["name"])
+            for u in user_entries:
                 users.append(
                     {
                         "dn": u.entry_dn,
                         "uid": _attr(u, "uid", ""),
-                        **({"entryUUID": str(_attr(u, "entryUUID", "") or "")} if with_identity else {}),
+                        **(
+                            {"entryUUID": str(_attr(u, "entryUUID", "") or "")}
+                            if with_identity
+                            else {}
+                        ),
                         "givenName": _attr(u, "givenName", ""),
                         "sn": _attr(u, "sn", ""),
                         "mail": _attr(u, "mail", ""),
@@ -151,29 +188,35 @@ def load_tree(with_identity=False) -> Dict:
                         "homeDirectory": _attr(u, "homeDirectory", ""),
                         "loginShell": _attr(u, "loginShell", ""),
                         "isActive": not _is_locked(u),
-                        "groups": user_groups,
                     }
                 )
             orgs.append(
                 {
                     "dn": o_dn,
-                    **({"entryUUID": str(_attr(o, "entryUUID", "") or "")} if with_identity else {}),
+                    **(
+                        {"entryUUID": str(_attr(o, "entryUUID", "") or "")} if with_identity else {}
+                    ),
                     "name": o_name,
                     "description": o_desc,
                     "groups": groups,
                     "users": users,
                 }
             )
-        memberships_by_dn, memberships_by_uid = {}, {}
+        memberships_by_dn, memberships_by_uid, group_names = {}, {}, {}
         for org in orgs:
             for group in org["groups"]:
+                group_names[group["dn"]] = group["name"]
                 for dn in group["members"]:
                     memberships_by_dn.setdefault(dn.casefold(), set()).add(group["dn"])
                 for uid in group["memberUids"]:
                     memberships_by_uid.setdefault(uid, set()).add(group["dn"])
         for org in orgs:
             for user in org["users"]:
-                user["groupDns"] = sorted(memberships_by_dn.get(user["dn"].casefold(), set()) | memberships_by_uid.get(user["uid"], set()))
+                user["groupDns"] = sorted(
+                    memberships_by_dn.get(user["dn"].casefold(), set())
+                    | memberships_by_uid.get(user["uid"], set())
+                )
+                user["groups"] = [group_names[dn] for dn in user["groupDns"]]
         return {"domain": BASE_DN, "organizations": orgs}
 
 
@@ -209,17 +252,20 @@ def _renamed_dn(dn, old_dn, new_dn):
     suffix = safe_dn(old_dn, decompose=True)
     if len(parts) < len(suffix):
         return dn
-    for actual, original in zip(parts[-len(suffix):], suffix):
+    for actual, original in zip(parts[-len(suffix) :], suffix):
         if any(a.casefold() != b.casefold() for a, b in zip(actual, original)):
             return dn
-    return "".join(key + "=" + value + separator for key, value, separator in parts[:-len(suffix)]) + new_dn
+    return (
+        "".join(key + "=" + value + separator for key, value, separator in parts[: -len(suffix)])
+        + new_dn
+    )
 
 
 def _rewrite_members(c, old_dn, new_dn):
-    c.search(org_container_base(), "(objectClass=groupOfNames)", LDAP_SUBTREE, attributes=["member"])
-    if c.result["result"] != 0:
-        raise ValueError(c.result)
-    for group in list(c.entries):
+    groups = _paged_entries(
+        c, org_container_base(), "(objectClass=groupOfNames)", LDAP_SUBTREE, attributes=["member"]
+    )
+    for group in groups:
         members = group.entry_attributes_as_dict.get("member", [])
         replaced = {v: _renamed_dn(v, old_dn, new_dn) for v in members}
         removed = [v for v in members if replaced[v] != v]
@@ -237,12 +283,14 @@ def _update_container(dn, attribute, name, description, parent=None):
     with ldap_conn() as c:
         new_dn = dn
         old_rdn = safe_rdn(dn)[0]
-        old_parent = dn[len(old_rdn) + 1:]
+        old_parent = dn[len(old_rdn) + 1 :]
         new_rdn = f"{attribute}={escape_rdn(name)}" if name else old_rdn
         target_parent = parent or old_parent
         if new_rdn != old_rdn or target_parent.casefold() != old_parent.casefold():
             new_dn = new_rdn + "," + target_parent
-            if not c.modify_dn(dn, new_rdn, True, target_parent if target_parent != old_parent else None):
+            if not c.modify_dn(
+                dn, new_rdn, True, target_parent if target_parent != old_parent else None
+            ):
                 raise ValueError(c.result)
         try:
             if new_dn != dn:
@@ -251,11 +299,20 @@ def _update_container(dn, attribute, name, description, parent=None):
                 values = [description.strip()] if description.strip() else []
                 if not c.modify(new_dn, {"description": [(REPLACE, values)]}):
                     raise ValueError(c.result)
-        except ValueError:
+        except (
+            ValueError,
+            LDAPUnavailable,
+            LDAPCommunicationError,
+            LDAPResponseTimeoutError,
+            OSError,
+        ):
             if new_dn != dn:
-                if not c.modify_dn(new_dn, old_rdn, True, old_parent if target_parent != old_parent else None):
-                    raise ValueError(c.result)
-                _rewrite_members(c, new_dn, dn)
+                with ldap_conn() as restore:
+                    if not restore.modify_dn(
+                        new_dn, old_rdn, True, old_parent if target_parent != old_parent else None
+                    ):
+                        raise LDAPUnavailable()
+                    _rewrite_members(restore, new_dn, dn)
             raise
         return new_dn
 
@@ -281,11 +338,15 @@ def _next_number(attr_name: str) -> int:
         else:
             filt = f"({attr_name}=*)"
             attrs = [attr_name]
-        c.search(search_base=domain_base(), search_scope=LDAP_SUBTREE, search_filter=filt, attributes=attrs)
-        if c.result["result"] != 0:
-            raise LDAPUnavailable()
+        entries = _paged_entries(
+            c,
+            search_base=domain_base(),
+            search_scope=LDAP_SUBTREE,
+            search_filter=filt,
+            attributes=attrs,
+        )
         mx = 10000
-        for e in c.entries:
+        for e in entries:
             try:
                 val = getattr(e, attr_name, None)
                 if val is None:
@@ -322,11 +383,27 @@ def create_group(org_dn: str, cn: str, description: Optional[str] = None):
     attrs["objectClass"] = ocs
     with ldap_conn() as c:
         if not c.add(gdn, attributes=attrs):
+            detail = str(c.result.get("message", "")).casefold()
+            if (
+                GROUP_SCHEMA == "both"
+                and c.result.get("result") == 65
+                and "structural" in detail
+                and "groupofnames" in detail
+                and "posixgroup" in detail
+            ):
+                from .write import DirectoryConflict
+
+                raise DirectoryConflict(
+                    "Dizin sunucusu groupOfNames ve posixGroup sınıflarını aynı grupta kabul etmiyor. "
+                    "Sistem Ayarları’nda dizinin desteklediği grup şemasını seçin."
+                )
             raise ValueError(c.result)
     return gdn
 
 
-def update_group(dn: str, name: Optional[str] = None, description: Optional[str] = None, parent=None):
+def update_group(
+    dn: str, name: Optional[str] = None, description: Optional[str] = None, parent=None
+):
     return _update_container(dn, "cn", name, description, parent)
 
 
@@ -360,7 +437,9 @@ def add_membership(user_dn_str: str, group_dn_str: str, uid: Optional[str] = Non
     with ldap_conn() as c:
         _, classes, members, member_uids = _group_state(group_dn_str)
         changes = {}
-        if "groupofnames" in classes and user_dn_str.casefold() not in {dn.casefold() for dn in members}:
+        if "groupofnames" in classes and user_dn_str.casefold() not in {
+            dn.casefold() for dn in members
+        }:
             changes["member"] = [(ADD, [user_dn_str])]
             if SEED_MEMBER_DN in members:
                 changes["member"].append((DELETE, [SEED_MEMBER_DN]))
@@ -451,11 +530,17 @@ def _check_uid_number(number, dn=None):
     except (ValueError, TypeError):
         raise ValueError("Geçerli bir POSIX kullanıcı numarası girin.") from None
     with ldap_conn() as c:
-        c.search(domain_base(), f"(&(objectClass=posixAccount)(uidNumber={value}))", LDAP_SUBTREE, attributes=["uid"])
+        c.search(
+            domain_base(),
+            f"(&(objectClass=posixAccount)(uidNumber={value}))",
+            LDAP_SUBTREE,
+            attributes=["uid"],
+        )
         if c.result["result"] != 0:
             raise LDAPUnavailable()
         if any(not dn or e.entry_dn.casefold() != dn.casefold() for e in c.entries):
             from .write import DirectoryConflict
+
             raise DirectoryConflict("Bu POSIX kullanıcı numarası başka bir hesaba ait.")
 
 
@@ -539,20 +624,33 @@ def delete_user(dn: str):
             raise ValueError("Dizin kullanıcısı okunamadı")
         uid = _attr(c.entries[0], "uid")
         lookup = f"(|(member={escape_filter_chars(dn)})(memberUid={escape_filter_chars(uid)}))"
-        c.search(org_container_base(), lookup, LDAP_SUBTREE, attributes=["cn"])
-        if c.result["result"] != 0:
-            raise LDAPUnavailable()
-        groups = [entry.entry_dn for entry in c.entries]
+        entries = _paged_entries(c, org_container_base(), lookup, LDAP_SUBTREE, attributes=["cn"])
+        groups = [entry.entry_dn for entry in entries]
         removed = {}
         try:
             for group in groups:
                 removed[group] = remove_membership(dn, group, uid)
             if not c.delete(dn):
                 raise ValueError(c.result)
-        except ValueError:
-            for group, restore in removed.items():
-                if restore and not c.modify(group, restore):
-                    raise LDAPUnavailable()
+        except (
+            ValueError,
+            LDAPUnavailable,
+            LDAPCommunicationError,
+            LDAPResponseTimeoutError,
+            OSError,
+        ) as error:
+            with ldap_conn() as retry:
+                if not isinstance(error, ValueError):
+                    retry.search(dn, "(objectClass=posixAccount)", BASE, attributes=["uid"])
+                    if (
+                        retry.result["result"] != 0
+                        or not retry.entries
+                        or _attr(retry.entries[0], "uid") != uid
+                    ):
+                        raise LDAPUnavailable()
+                for group, restore in reversed(removed.items()):
+                    if restore and not retry.modify(group, restore):
+                        raise LDAPUnavailable()
             raise
     return uid
 
@@ -566,12 +664,18 @@ def move_user(user_dn_str: str, to_group_dn: str):
         group = directory.require(to_group_dn, "group")["dn"]
         memberships = directory.membership(entry) - {parent_dn(entry["dn"])}
         memberships.add(group)
-        return directory.edited_user(undo, entry, entry["uid"], parent_dn(group), memberships, {}, preferred_parent=group)
+        return directory.edited_user(
+            undo, entry, entry["uid"], parent_dn(group), memberships, {}, preferred_parent=group
+        )
 
 
 def set_user_active(dn: str, active: bool, method: Optional[str] = None):
     method = method or LOCK_METHOD
     with ldap_conn() as c:
-        attribute, locked = ("pwdAccountLockedTime", "000001010000Z") if method == "ppolicy" else ("shadowExpire", "1")
+        attribute, locked = (
+            ("pwdAccountLockedTime", "000001010000Z")
+            if method == "ppolicy"
+            else ("shadowExpire", "1")
+        )
         if not c.modify(dn, {attribute: [(REPLACE, [] if active else [locked])]}):
             raise ValueError(c.result)

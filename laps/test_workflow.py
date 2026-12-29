@@ -204,3 +204,131 @@ class LapsWorkflowTests(TestCase):
         self.assertEqual(self.request("logs/?action=bulk_rotate").json()["total"], 1)
         self.assertEqual(self.request("logs/?action=rotate").json()["total"], 0)
         self.assertEqual(AgentTask.objects.count(), 1)
+
+    def test_legacy_rotation_can_be_reviewed_and_corrected_without_losing_the_secret(self):
+        old = LapsPolicy.objects.create(name="Eski", length=10, post_auth_action="logoff")
+        existing = LapsSecret.objects.create(
+            client=self.device,
+            policy=old,
+            account_name="Administrator",
+            password_encrypted=utils.enc(token_urlsafe()),
+            version=3,
+        )
+        selected = {"target_type": "client", "target_id": self.device.uuid, "policy": old.pk}
+        item = self.request("clients/").json()[0]
+        self.assertTrue(item["has_secret"])
+        self.assertIn("16", item["rotation_blocker"])
+        self.assertEqual(self.request("assignments/", selected).status_code, 400)
+        self.assertEqual(self.request("clients/desktop/rotate/", {}).status_code, 400)
+        self.assertFalse(AgentTask.objects.exists())
+        path = f"policies/{old.pk}/"
+        self.assertEqual(self.request(path, {"length": 16}, "patch").status_code, 400)
+        response = self.request(path, {"length": 16, "post_auth_action": "none"}, "patch")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["rotation_blocker"], "")
+        self.assertEqual(self.request("assignments/", selected).status_code, 201)
+        self.assertEqual(self.request("clients/desktop/rotate/", {}).status_code, 202)
+        self.assertEqual(AgentTask.objects.get().payload["policy"]["length"], 16)
+        current = LapsSecret.objects.get(pk=existing.pk)
+        self.assertEqual(current.password_encrypted, existing.password_encrypted)
+        self.assertEqual(current.version, 3)
+
+    def test_package_limits_also_apply_to_account_overrides_and_bulk_requests(self):
+        for key, value in (
+            ("account_name", "test$"),
+            ("length", 15),
+            ("post_auth_action", "logoff"),
+            ("post_auth_action", "shutdown"),
+            ("post_auth_action", "reboot"),
+        ):
+            with self.subTest(setting=value):
+                response = self.request("policies/", {"name": "Hatalı", key: value})
+                self.assertEqual(response.status_code, 400)
+        old = LapsPolicy.objects.create(name="Eski", is_default=False)
+        LapsAssignment.objects.create(
+            policy=old,
+            target_type="client",
+            target_id=self.device.uuid,
+            account_name_override="eski$",
+        )
+        response = self.request("clients/bulk-rotate/", {"keys": [self.device.uuid]})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Hesap adı", response.json()["errors"][0]["error"])
+        self.assertFalse(AgentTask.objects.exists())
+
+    def test_assignment_accepts_the_same_identifiers_as_the_client_record(self):
+        device = self.device
+        device.uuid = "c" * 200
+        device.organization_dn = "ou=" + "B" * 150 + ",dc=example,dc=org"
+        device.group_dn = "cn=" + "G" * 150 + "," + device.organization_dn
+        device.save()
+        policy = LapsPolicy.objects.create(name="Uzun hedef", is_default=False)
+        for kind, key in (
+            ("org", device.organization_dn),
+            ("group", device.group_dn),
+            ("client", device.uuid),
+        ):
+            with self.subTest(kind=kind):
+                assignment = {"target_type": kind, "target_id": key, "policy": policy.pk}
+                result = self.request("assignments/", assignment)
+                self.assertEqual(result.status_code, 201)
+                self.assertEqual(result.json()["target_id"], key)
+                self.assertEqual(services.rotation_targets([device])[device.pk].source, kind)
+        invalid = {"target_type": "org", "target_id": "x" * 513, "policy": policy.pk}
+        self.assertEqual(self.request("assignments/", invalid).status_code, 400)
+
+    def test_grant_does_not_follow_a_reassigned_account(self):
+        for account in ("first", "next"):
+            policy = LapsPolicy.objects.create(name=account, account_name=account, is_default=False)
+            LapsSecret.objects.create(
+                client=self.device,
+                account_name=account,
+                policy=policy,
+                password_encrypted=utils.enc(token_urlsafe()),
+            )
+            body = {"target_type": "group", "target_id": "cn=Lab", "policy": policy.pk}
+            self.assertEqual(self.request("assignments/", body).status_code, 201)
+            if account == "first":
+                grant = self.request(
+                    "grants/", {"client": "desktop", "reason": "İlk hesap kontrolü"}
+                ).json()["grant"]
+        result = self.request("clients/desktop/secret/", HTTP_X_LAPS_GRANT=grant)
+        self.assertEqual(result.status_code, 403)
+        self.assertFalse(LapsAccessLog.objects.filter(action="view").exists())
+        updated = self.request(
+            "grants/", {"client": "desktop", "reason": "Yeni hesap kontrolü"}
+        ).json()["grant"]
+        result = self.request("clients/desktop/secret/", HTTP_X_LAPS_GRANT=updated)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json()["account"], "next")
+
+    def test_grant_requires_the_same_password_version(self):
+        secret = LapsSecret.objects.create(
+            client=self.device, password_encrypted=utils.enc(token_urlsafe())
+        )
+        grant = self.request("grants/", {"client": "desktop", "reason": "Sürüm kontrolü"}).json()[
+            "grant"
+        ]
+        secret.version += 1
+        secret.password_encrypted = utils.enc(token_urlsafe())
+        secret.save()
+        result = self.request("clients/desktop/secret/", HTTP_X_LAPS_GRANT=grant)
+        self.assertEqual(result.status_code, 403)
+        self.assertFalse(LapsAccessLog.objects.filter(action="view").exists())
+
+    def test_bulk_rotation_deduplicates_the_same_client_by_identity(self):
+        with patch("laps.services.rotate_now") as rotate:
+            result = self.request(
+                "clients/bulk-rotate/", {"keys": ["desktop", self.device.pk, " desktop "]}
+            )
+        self.assertEqual(result.status_code, 200)
+        rotate.assert_called_once_with(self.device.pk, "operator", bulk=True)
+
+    def test_bulk_rotation_rejects_conflicting_target_lists_before_dispatch(self):
+        for data in (
+            {"keys": [], "ids": [self.device.pk]},
+            {"keys": ["desktop"], "uuids": ["other"]},
+        ):
+            with self.subTest(data=data), patch("laps.services.rotate_now") as rotate:
+                self.assertEqual(self.request("clients/bulk-rotate/", data).status_code, 400)
+                rotate.assert_not_called()

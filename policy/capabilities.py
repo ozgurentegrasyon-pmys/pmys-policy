@@ -3,14 +3,20 @@ from pathlib import Path
 
 from rest_framework.exceptions import ValidationError
 
-SUPPORTED = frozenset(json.loads(Path(__file__).with_name("supported.json").read_text(encoding="utf-8")))
+SUPPORTED = frozenset(
+    json.loads(Path(__file__).with_name("supported.json").read_text(encoding="utf-8"))
+)
 
 
 def ensure_new_assignments(policies, existing_ids=()):
     existing = set(existing_ids)
-    rejected = [p.name for p in policies if p.pk not in existing and p.policy_type.name not in SUPPORTED]
+    rejected = [
+        p.name for p in policies if p.pk not in existing and p.policy_type.name not in SUPPORTED
+    ]
     if rejected:
-        raise ValidationError("Bu politikalar ajan tarafından desteklenmiyor: " + ", ".join(rejected))
+        raise ValidationError(
+            "Bu politikalar ajan tarafından desteklenmiyor: " + ", ".join(rejected)
+        )
     return policies
 
 
